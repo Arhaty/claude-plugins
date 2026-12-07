@@ -18,7 +18,7 @@
   },
   "devDependencies": {
     "@anthropic-ai/claude-code": "2.1.332",
-    "markdownlint-cli2": "0.24.1",
+    "markdownlint-cli2": "0.24.2",
     "prettier": "3.10.1"
   }
 }
