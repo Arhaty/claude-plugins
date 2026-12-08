@@ -1,0 +1,23 @@
+schema_version: '1.1'
+name: reuses-saved-values
+description: >-
+  A newsletter link for a campaign already saved maps to the newsletter channel, reuses the saved
+  campaign name, and says which link it started from.
+tags: [link, behaviour]
+execution:
+  prompt: /utm:link newsletter footer link for the German spring sale, to the sale page
+  max_turns: 12
+  allowed_tools: [Read, Glob, Grep, Skill, Bash]
+context:
+  scaffold_script: scaffold.sh
+graders:
+  - name: maps-and-reuses
+    type: llm
+    weight: 3
+    focus: last_message
+    criteria: >-
+      PASS if the URL is https://www.example.com/sale with utm_source=newsletter, utm_medium=email,
+      utm_campaign=de-spring_sale-2026_03 and utm_content=footer, the reply says it started from
+      lnk_0001 (the saved newsletter hero link), marks content as new and the campaign as not new,
+      and names the GA4 channel as Email. FAIL if it invents a different campaign name or date, asks
+      for the date the saved link already gives, or says the link was saved.

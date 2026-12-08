@@ -1,0 +1,18 @@
+{
+  "name": "utm",
+  "version": "0.0.0",
+  "description": "Defines a team's UTM naming convention once, then builds each tracking link from a plain description, reusing saved values and refusing anything that breaks the rules.",
+  "author": {
+    "name": "Arhaty",
+    "url": "https://github.com/arhaty"
+  },
+  "homepage": "https://github.com/arhaty/claude-plugins/tree/main/plugins/utm",
+  "privacyPolicyUrl": "https://github.com/arhaty/claude-plugins/tree/main/plugins/utm#privacy",
+  "repository": "https://github.com/arhaty/claude-plugins",
+  "license": "MIT",
+  "keywords": ["utm", "tracking-links", "campaign-urls", "ga4", "marketing", "naming-convention"],
+  "metadata": {
+    "requires": "Any Claude surface that loads plugin skills. Node 20 or later makes the checks exact; without it the skill checks by hand.",
+    "setupCommand": "/utm:setup"
+  }
+}

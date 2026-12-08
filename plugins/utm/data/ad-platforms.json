@@ -1,0 +1,119 @@
+{
+  "_note": "URL parameter templates for ad platforms. Every macro here was read on the page in its source URL on the date checked. A macro that could not be confirmed there is listed under 'unconfirmed' and is never used in a template.",
+  "platforms": {
+    "google_ads": {
+      "name": "Google Ads",
+      "where": "Final URL suffix, at account, campaign, ad group or ad level",
+      "macros": {
+        "{campaignid}": "The campaign ID",
+        "{adgroupid}": "The ad group ID",
+        "{creative}": "A unique ID for the ad",
+        "{keyword}": "The keyword that matched (blank when the ad matched without a keyword)",
+        "{matchtype}": "Keyword match type: e, p, b or a",
+        "{network}": "Where the click came from: g, s, d, ytv, vp, gtv, x or e",
+        "{device}": "m (mobile), t (tablet) or c (computer)"
+      },
+      "no_campaign_name_macro": true,
+      "auto_tagging": "With auto-tagging on, GA4 takes source, medium and campaign from the Google Ads click (gclid). Google: 'in Google Analytics 4 (GA4), auto-tagging is prioritized over manual tagging due to the absence of an override option.' Tag only utm_content and utm_term there.",
+      "template": "utm_content={adgroupid}&utm_term={creative}",
+      "sources": [
+        {
+          "url": "https://support.google.com/google-ads/answer/6305348",
+          "covers": "ValueTrack parameters",
+          "checked": "2026-12-08"
+        },
+        {
+          "url": "https://support.google.com/google-ads/answer/9054021",
+          "covers": "Final URL suffix",
+          "checked": "2026-12-08"
+        },
+        {
+          "url": "https://support.google.com/google-ads/answer/3095550",
+          "covers": "Auto-tagging over manual tagging",
+          "checked": "2026-12-08"
+        }
+      ]
+    },
+    "meta": {
+      "name": "Meta Ads",
+      "where": "The ad's URL parameters field (url_tags in the Marketing API)",
+      "macros": {
+        "{{campaign.id}}": "The campaign ID",
+        "{{adset.id}}": "The ad set ID",
+        "{{ad.id}}": "The ad ID",
+        "{{campaign.name}}": "The campaign name, from a snapshot taken when the campaign was first published",
+        "{{adset.name}}": "The ad set name, from the same snapshot",
+        "{{ad.name}}": "The ad name, from the same snapshot"
+      },
+      "notes": [
+        "Name macros keep the name the object had when it was first published, so a rename in Ads Manager does not reach the link. Name the campaign, ad set and ad to the convention before publishing."
+      ],
+      "template": "utm_source={source}&utm_medium={medium}&utm_campaign={{campaign.name}}&utm_content={{adset.name}}&utm_term={{ad.name}}",
+      "unconfirmed": {
+        "{{site_source_name}}": "Not on the developer page below. The Business Help page that lists it (https://www.facebook.com/business/help/1016122818401732) needs JavaScript and could not be read. Third-party guides report that it returns short codes such as fb and ig rather than facebook and instagram; check before using it as utm_source.",
+        "{{placement}}": "Same: listed on the Business Help page, which could not be read."
+      },
+      "sources": [
+        {
+          "url": "https://developers.facebook.com/documentation/ads-commerce/instagram/ads-api/guides/url-tags-for-tracking",
+          "covers": "ID and name macros, snapshot behaviour",
+          "checked": "2026-12-08"
+        }
+      ]
+    },
+    "linkedin": {
+      "name": "LinkedIn Ads",
+      "where": "Campaign Manager URL parameters, at account or campaign level for dynamic values",
+      "macros": {
+        "{{ACCOUNT_ID}}": "The ad account ID",
+        "{{ACCOUNT_NAME}}": "The ad account name",
+        "{{CAMPAIGN_ID}}": "The campaign ID (in the hierarchy named since October 2025)",
+        "{{CAMPAIGN_NAME}}": "The campaign name",
+        "{{AD_SET_ID}}": "The ad set ID",
+        "{{AD_SET_NAME}}": "The ad set name",
+        "{{AD_ID}}": "The ad ID",
+        "{{AD_NAME}}": "The ad name"
+      },
+      "notes": [
+        "LinkedIn renamed its hierarchy from October 2025: what was a campaign group is now a campaign, and a campaign is an ad set. Older accounts may still show CAMPAIGN_GROUP_*, CAMPAIGN_* and CREATIVE_* macros.",
+        "Values may hold a-z, A-Z, 0-9, _, + and - only. Keys may hold a-z, A-Z, 0-9 and _ only.",
+        "Campaign URL parameters don't replace parameters already on the destination URL; they are combined."
+      ],
+      "template": "utm_source={source}&utm_medium={medium}&utm_campaign={{CAMPAIGN_NAME}}&utm_content={{AD_SET_NAME}}&utm_term={{AD_NAME}}",
+      "sources": [
+        {
+          "url": "https://www.linkedin.com/help/lms/answer/a5968064",
+          "covers": "Static and dynamic URL parameters, supported characters",
+          "checked": "2026-12-08"
+        }
+      ]
+    },
+    "microsoft_ads": {
+      "name": "Microsoft Advertising",
+      "where": "Final URL suffix, or a tracking template starting with {lpurl}",
+      "macros": {
+        "{CampaignID}": "The campaign ID",
+        "{AdGroupID}": "The ad group ID",
+        "{AdID}": "The ad ID",
+        "{Keyword}": "The keyword"
+      },
+      "notes": [
+        "A final URL suffix can't start with ?, & or #, and can't contain {lpurl}, {escapedlpurl} or {ignore}.",
+        "A suffix set on a lower level (an ad) overrides one set higher up (a campaign)."
+      ],
+      "template": "utm_source={source}&utm_medium={medium}&utm_campaign={campaign}&utm_content={AdGroupID}&utm_term={AdID}",
+      "unconfirmed": {
+        "{Campaign}": "The campaign-name macro could not be confirmed: the help page that lists every parameter (https://help.ads.microsoft.com/#apex/3/en/56799/2) needs JavaScript and could not be read. The template writes the campaign name from the convention instead.",
+        "{AdGroup}": "Same.",
+        "{QueryString}": "Same."
+      },
+      "sources": [
+        {
+          "url": "https://learn.microsoft.com/en-us/advertising/guides/url-tracking-upgraded-urls",
+          "covers": "Example macros, final URL suffix rules",
+          "checked": "2026-12-08"
+        }
+      ]
+    }
+  }
+}
