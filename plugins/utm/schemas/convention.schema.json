@@ -65,7 +65,7 @@
         },
         "separator_between": { "const": "-" },
         "separator_within": { "const": "_" },
-        "placeholder": { "const": "na" },
+        "placeholder": { "const": "xx" },
         "example": { "type": "string" }
       }
     },
@@ -216,7 +216,7 @@
           "pattern": "^[a-z0-9]+$"
         },
         "required": {
-          "description": "When true, the placeholder na is refused for this segment.",
+          "description": "When true, the placeholder xx is refused for this segment.",
           "type": "boolean"
         },
         "help": { "type": "string" }

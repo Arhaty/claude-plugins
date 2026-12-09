@@ -135,21 +135,21 @@ describe('validate: campaign', () => {
   it('accepts a campaign name with the right segments', () => {
     assert.equal(check({ segments: undefined, campaign: 'ch-de-spring_sale-2026_03' }).ok, true);
   });
-  it('fills an unused segment with na', () => {
+  it('fills an unused segment with xx', () => {
     const r = check({ segments: { lang: 'de', campaign: 'spring_sale', date: '2026_03' } });
-    assert.equal(r.values.campaign, 'na-de-spring_sale-2026_03');
+    assert.equal(r.values.campaign, 'xx-de-spring_sale-2026_03');
     assert.equal(r.ok, true);
   });
-  it('refuses na in a required segment', () => {
+  it('refuses xx in a required segment', () => {
     const r = check({ segments: { ...good.segments, campaign: '' } });
     assert.ok(has(r.errors, 'Campaign is required here'));
   });
   it('refuses a country that is not ISO 3166-1 alpha-2', () => {
-    assert.ok(has(check({ segments: { ...good.segments, country: 'xx' } }).errors, 'ISO 3166-1'));
+    assert.ok(has(check({ segments: { ...good.segments, country: 'zy' } }).errors, 'ISO 3166-1'));
     assert.ok(has(check({ segments: { ...good.segments, country: 'deu' } }).errors, 'ISO 3166-1'));
   });
   it('refuses a language that is not ISO 639-1', () => {
-    assert.ok(has(check({ segments: { ...good.segments, lang: 'xx' } }).errors, 'ISO 639-1'));
+    assert.ok(has(check({ segments: { ...good.segments, lang: 'zy' } }).errors, 'ISO 639-1'));
   });
   it('refuses a date that is not yyyy_mm', () => {
     for (const date of ['2026_13', '03_2026', '1999_03', '2026_3']) {

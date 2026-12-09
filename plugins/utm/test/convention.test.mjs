@@ -49,7 +49,7 @@ describe('the schema refuses', () => {
     'an unknown key': (c) => (c.extra = true),
     'a GA4 channel that does not exist': (c) => (c.mediums[0].ga4 = 'Paid Magic'),
     'a separator other than -': (c) => (c.campaign.separator_between = '_'),
-    'a placeholder other than na': (c) => (c.campaign.placeholder = 'none'),
+    'a placeholder other than xx': (c) => (c.campaign.placeholder = 'none'),
     'a source rule with two shapes': (c) =>
       (c.channels[0].channels[0].source = { fixed: 'google', any: true }),
     'a domain with a scheme': (c) => (c.domains = ['https://example.com']),
@@ -81,10 +81,10 @@ describe('lint-convention finds contradictions', () => {
     const r = lint((c) => (c.channels[2].channels[0].source = { fixed: 'google' }));
     assert.ok(r.errors.some((e) => e.includes('pairs source "google" with medium "email"')));
   });
-  it('a closed segment with no values, and na listed as a value', () => {
+  it('a closed segment with no values, and xx listed as a value', () => {
     const r = lint((c) => {
       c.campaign.segments[1] = { name: 'lang', type: 'closed', values: [] };
-      c.campaign.segments[0].values = ['na', 'de'];
+      c.campaign.segments[0].values = ['xx', 'de'];
     });
     assert.ok(r.errors.some((e) => e.includes('closed but lists no values')));
     assert.ok(r.errors.some((e) => e.includes('placeholder')));

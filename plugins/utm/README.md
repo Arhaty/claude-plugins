@@ -65,7 +65,8 @@ naming rules and the fields.
 ## Presets
 
 Every preset joins segments with `-` and words inside a segment with `_`. A segment that doesn't
-apply is `na`. Dates are the launch month.
+apply is `xx`, a code ISO 3166 reserves for users, so it can't clash with a country or language.
+Dates are the launch month.
 
 | Preset          | Campaign name                                    | Example                                                  |
 | --------------- | ------------------------------------------------ | -------------------------------------------------------- |
@@ -156,8 +157,6 @@ The builder shows the Arhaty logo and a "Made by Arhaty" link at the bottom of i
 - **Google Ads with auto-tagging on**: GA4 takes source, medium and campaign from the ad click
   ([Google Ads help](https://support.google.com/google-ads/answer/3095550)), so the template only
   sets content and term.
-- **Namibia's country code is `na`**, the same as the placeholder for a segment that doesn't
-  apply. The placeholder wins, so Namibia can't be used as a country.
 
 ## Sources
 

@@ -11,7 +11,7 @@
         "name": "country",
         "label": "Country",
         "type": "country",
-        "help": "ISO 3166-1 alpha-2 country code, or na for every country",
+        "help": "ISO 3166-1 alpha-2 country code, or xx for every country",
         "key": "geo"
       },
       {
@@ -40,7 +40,7 @@
     ],
     "separator_between": "-",
     "separator_within": "_",
-    "placeholder": "na",
+    "placeholder": "xx",
     "example": "geo:de-prd:trail_shoes-init:spring_sale-launch:2026_03"
   },
   "channels": [

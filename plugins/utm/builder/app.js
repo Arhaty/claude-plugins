@@ -1214,7 +1214,7 @@ function newPage(main, r) {
         h(
           'p',
           { class: 'help' },
-          `Pattern: ${campaignPattern(convention)}. Use na for a segment that doesn't apply. Add the launch month as yyyy_mm.`
+          `Pattern: ${campaignPattern(convention)}. Use xx for a segment that doesn't apply. Add the launch month as yyyy_mm.`
         ),
         preview
       );
@@ -1470,7 +1470,7 @@ function generatePrompt(description) {
     'Rules:',
     '- Start from the closest saved link and reuse its channel, campaign and content when they fit. Invent a value only when nothing saved fits.',
     '- channel must be one of the convention channel ids. source must be one the channel allows.',
-    '- Values are lowercase with words joined by _. Use "na" for a campaign segment that does not apply. Dates are the launch month as yyyy_mm.',
+    '- Values are lowercase with words joined by _. Use "xx" for a campaign segment that does not apply. Dates are the launch month as yyyy_mm.',
     '- Never put the source, medium or channel in the campaign name.',
     '- If the description implies several links (one per network or per creative), fill the first and set count to how many.',
     `Answer with JSON only: { "channel": string, "source": string, ${shape}, "content": string, "term": string, "destination": string or null, "description": string, "based_on": saved link id or null, "count": number }`,
@@ -1921,7 +1921,7 @@ function namingPage(main) {
       h(
         'li',
         {},
-        'A segment that does not apply is na, so every name has the same number of segments.'
+        'A segment that does not apply is xx, so every name has the same number of segments.'
       ),
       h('li', {}, 'Dates are the launch month, yyyy_mm.'),
       h(
@@ -1977,7 +1977,7 @@ function namingExamples(example) {
     rows.push([
       parts.slice(1).join('-'),
       'Bad',
-      'A segment is missing. Use na instead of leaving it out.',
+      'A segment is missing. Use xx instead of leaving it out.',
     ]);
   rows.push([
     `${parts[0]}_instagram${parts.length > 1 ? `-${parts.slice(1).join('-')}` : ''}`,

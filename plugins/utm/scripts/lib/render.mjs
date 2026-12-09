@@ -74,7 +74,7 @@ export function renderConvention(convention) {
     [
       '- Segments are joined by `-`. Words inside a segment are joined by `_`, so a segment never holds `-`.',
       '- Everything is lowercase: letters, numbers and `_` only.',
-      '- A segment that does not apply is `na`, never empty, so every name has the same number of segments.',
+      '- A segment that does not apply is `xx`, never empty, so every name has the same number of segments.',
       '- Dates are the launch month as `yyyy_mm`.',
       '- Never put the source, medium or channel in the campaign name. GA4 reads the channel from source and medium; saying it twice lets the two drift apart.',
     ].join('\n')

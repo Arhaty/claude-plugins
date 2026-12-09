@@ -15,7 +15,7 @@ export const UTM_KEYS = [
   'utm_term',
   'utm_id',
 ];
-export const PLACEHOLDER = 'na';
+export const PLACEHOLDER = 'xx';
 export const MAX_URL = 2000;
 
 const LABEL = {
@@ -323,7 +323,8 @@ export function validate(convention, proposal, { links = [], ga4, iso } = {}) {
       const value = segmentValues[s.name] ?? PLACEHOLDER;
       const label = s.label ?? s.name;
       if (value === PLACEHOLDER) {
-        if (s.required) err('campaign', `${label} is required here; na is not allowed.`);
+        if (s.required)
+          err('campaign', `${label} is required here; ${PLACEHOLDER} is not allowed.`);
         continue;
       }
       if (!SEGMENT.test(value)) {
@@ -735,7 +736,7 @@ export function lintConvention(convention, { schema, ga4 } = {}) {
     if (s.type === 'closed' && !(s.values ?? []).length)
       errors.push(`Segment "${s.name}" is closed but lists no values`);
     if (s.values?.includes(PLACEHOLDER))
-      errors.push(`Segment "${s.name}" lists "na", which is the placeholder`);
+      errors.push(`Segment "${s.name}" lists "${PLACEHOLDER}", which is the placeholder`);
   }
   if (kv)
     dup(

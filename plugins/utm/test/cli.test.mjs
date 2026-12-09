@@ -111,7 +111,7 @@ describe('utm.mjs', () => {
           ...story,
           content: '',
           channel: 'instagram_organic',
-          segments: { ...story.segments, country: 'xx' },
+          segments: { ...story.segments, country: 'zy' },
         }),
       ],
       { now }

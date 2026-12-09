@@ -17,7 +17,7 @@
     ],
     "separator_between": "-",
     "separator_within": "_",
-    "placeholder": "na",
+    "placeholder": "xx",
     "example": "spring_sale"
   },
   "channels": [

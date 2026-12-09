@@ -38,7 +38,7 @@ sites, `unsure` if you can't tell, otherwise leave it out).
 - **Start from the closest saved link** in `links.csv`: same channel, same campaign, similar
   description. Reuse its channel, campaign and content whenever they fit. Invent a value only
   when nothing saved fits.
-- Words inside a segment are joined by `_`; a segment that doesn't apply is `na`; dates are
+- Words inside a segment are joined by `_`; a segment that doesn't apply is `xx`; dates are
   the launch month as `yyyy_mm`. Never put the source, medium or channel in the campaign name.
 - If the description implies several links (one per network, one per creative), say so and
   build each one as a batch.
