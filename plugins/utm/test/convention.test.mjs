@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { lintConvention, schemaErrors } from '../scripts/lib/core.mjs';
-import { renderConvention, ARHATY_URL } from '../scripts/lib/render.mjs';
+import { renderConvention } from '../scripts/lib/render.mjs';
 import { clone, ga4, iso, PRESETS, preset, schema } from './helpers.mjs';
 
 describe('every preset', () => {
@@ -104,9 +104,14 @@ describe('lint-convention finds contradictions', () => {
 });
 
 describe('CONVENTION.md', () => {
-  it('ends with the Made by Arhaty link', () => {
+  it('escapes backslashes and pipes in table cells', () => {
+    const c = clone(preset('geo_lang'));
+    c.channels[0].channels[0].name = 'Search \\ ads | brand';
+    assert.ok(renderConvention(c).includes('Search \\\\ ads \\| brand'));
+  });
+  it("has no link to Arhaty: the file is the team's own document", () => {
     const md = renderConvention(preset('geo_lang'));
-    assert.ok(md.trimEnd().endsWith(`[Made by Arhaty](${ARHATY_URL})`));
+    assert.doesNotMatch(md, /arhaty/i);
     assert.match(md, /Pattern: `country-lang-campaign-date`/);
     assert.match(md, /Who approves: Marketing operations/);
   });

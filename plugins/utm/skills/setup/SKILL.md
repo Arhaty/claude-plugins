@@ -86,11 +86,7 @@ otherwise. Never send every question at once.
 --convention utm/convention.json --out utm/CONVENTION.md`. Without the script, write the same
    sections yourself: campaign pattern with an example and the segment table, the rules, one
    table per channel group, mediums with their GA4 channel, sources with their mediums, what
-   is never tagged, who approves new values and how to ask. It ends with this line, exactly:
-
-   ```markdown
-   [Made by Arhaty](https://arhaty.com/claude-plugins/utm?utm_source=claude_plugin&utm_medium=referral&utm_campaign=utm_plugin)
-   ```
+   is never tagged, who approves new values and how to ask.
 
 4. Create `utm/links.csv` with only its header, unless it exists:
 

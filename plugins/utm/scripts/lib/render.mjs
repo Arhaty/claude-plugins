@@ -11,6 +11,7 @@ export const ARHATY_URL =
 const code = (v) => `\`${v}\``;
 const cell = (v) =>
   String(v ?? '')
+    .replace(/\\/g, '\\\\')
     .replace(/\|/g, '\\|')
     .replace(/\n/g, ' ');
 
@@ -133,6 +134,5 @@ export function renderConvention(convention) {
   out.push(
     `Build links with \`/utm:link\` in Claude, or in the builder app. Both check every value against this convention.`
   );
-  out.push(`---\n\n[Made by Arhaty](${ARHATY_URL})`);
   return `${out.join('\n\n')}\n`;
 }

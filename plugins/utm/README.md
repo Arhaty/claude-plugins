@@ -134,8 +134,8 @@ artifact's storage, shared with whoever you share the artifact with. The builder
 in an artifact sends the description you typed and your convention to Claude, as any message to
 Claude does. The local builder makes no requests at all.
 
-The builder shows the Arhaty logo and a "Made by Arhaty" link at the bottom of its sidebar, and
-`CONVENTION.md` ends with the same link. Both are plain links: nothing is loaded from them.
+The builder shows the Arhaty logo and a "Made by Arhaty" link at the bottom of its sidebar. It's
+a plain link: nothing is loaded from it.
 
 ## What it does not do
 

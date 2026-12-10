@@ -327,7 +327,7 @@ function render() {
     naming: namingPage,
     fields: fieldsPage,
   };
-  (pages[r.page] ?? linksPage)(main, r);
+  (Object.hasOwn(pages, r.page) ? pages[r.page] : linksPage)(main, r);
   document.title = `${convention.brand} tracking`;
 }
 
