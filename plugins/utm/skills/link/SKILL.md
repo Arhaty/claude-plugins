@@ -26,7 +26,12 @@ name, `Glob` for `**/convention.json` and use the one whose `$schema` ends in
 `plugins/utm/schemas/convention.schema.json`. With no convention, say so in one line and offer
 `/utm:setup`. Don't build a link without one.
 
-`links.csv` may not exist yet: then nothing is saved and every value is new.
+**Where the links are.** If `convention.json` has an `artifact`, the team's links are in that
+builder artifact's storage, in the collection `links`: read them all with your artifact
+storage tool and save them to a file in the scratch area as JSON (an array, or one document
+per line). That file is the `--links` below. `links.csv` is then only an old export. Without
+an `artifact`, the links are `utm/links.csv`, which may not exist yet: then nothing is saved
+and every value is new.
 
 ## 2. Map the description
 
@@ -95,6 +100,19 @@ a macro listed under `unconfirmed`.
 
 Ask whether to save. **Never save without a yes for that link.** On yes:
 
+**With a builder artifact**, build the row and write it to the artifact:
+
+```bash
+node "${CLAUDE_PLUGIN_ROOT}/scripts/utm.mjs" append --convention utm/convention.json --links <stored links file> --dry-run --json '<proposal with "description" and "based_on">'
+```
+
+It checks again and refuses if there is an error. Write its `row` to the artifact's storage
+as the new document `links/<row.id>`, then give the builder's link: the team sees the link
+there at once. Without the script, build the row yourself in the column order of
+[references/checklist.md](references/checklist.md#linkscsv), with the next free id.
+
+**Without one**, append to `links.csv`:
+
 ```bash
 node "${CLAUDE_PLUGIN_ROOT}/scripts/utm.mjs" append --convention utm/convention.json --links utm/links.csv --json '<proposal with "description" and "based_on">'
 ```
@@ -102,18 +120,19 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/utm.mjs" append --convention utm/convention.
 `append` checks again and refuses, writing nothing, if there is an error. Without the script,
 append one row to `links.csv` yourself in the column order of
 [references/checklist.md](references/checklist.md#linkscsv), creating the file with its header
-if it is missing.
+if it is missing. Then offer to publish the builder with `/utm:setup`, so the team has one
+place for its links.
 
 ## The builder app
 
-When the user wants to browse links, or would rather click than type, offer the builder: one
-HTML page with the convention and links in it.
+The builder is the team's page for its links: a links table, a form that checks as you type
+and asks Claude to fill the fields, and the convention's reference pages.
 
-- **As a Claude artifact**, where you can publish one and give it capabilities: publish
-  `assets/builder.html` from this plugin with the convention and links in its `utm-data`
-  block (the same JSON `builder` writes), and declare `db`, `user`, `sample` and `downloads`.
-  Generate then calls Claude from the page and links are shared in the artifact's storage.
-- **As a local file**: run `node "${CLAUDE_PLUGIN_ROOT}/scripts/utm.mjs" builder --convention
+- **As a Claude artifact** (the usual case): `/utm:setup` publishes it and saves it in
+  `convention.json` as `artifact`. When the user wants to browse links or click instead of
+  type, give them its link. If there's no `artifact` yet and you can publish one, publish it
+  as `/utm:setup` does under "Publish the builder".
+- **As a local file**, where no artifact can be published: run `node "${CLAUDE_PLUGIN_ROOT}/scripts/utm.mjs" builder --convention
 utm/convention.json --links utm/links.csv --out utm/builder.html`, or copy
   `assets/builder.html` to `utm/builder.html` and put
   `{"convention": <convention.json>, "links": [<rows of links.csv as objects>]}` between

@@ -94,13 +94,41 @@ otherwise. Never send every question at once.
    id,created,status,description,channel,source,medium,campaign,content,term,destination,url,based_on
    ```
 
+## Publish the builder
+
+The builder is where the team works: one Claude artifact with the convention in it, the
+team's links in its storage, and a form that asks Claude to fill the fields. **Publish it
+whenever you can publish an artifact**, in chat, in Cowork, or in Claude Code with the
+artifacts connector.
+
+1. Write the page: `node "${CLAUDE_PLUGIN_ROOT}/scripts/utm.mjs" builder --convention
+utm/convention.json --out utm/builder.html`. Without the script, copy `assets/builder.html`
+   from this plugin and put `{"convention": <convention.json>, "links": []}` between
+   `<script type="application/json" id="utm-data">` and its `</script>`, writing each `<` as
+   `\u003c`.
+2. Publish it as an artifact titled "<brand> tracking links". If `convention.json` already has
+   an `artifact`, publish a new version of that one instead: never a second builder.
+3. Declare its capabilities: `db` and `user` (the shared links), `sample` (Generate asks
+   Claude to fill the form) and `downloads` (the CSV export). The default storage rules fit:
+   people the artifact is shared with read the links, and Contributors and up save them.
+4. If links were imported, write each one to its storage as the document `links/<id>`, with
+   the row's fields (the columns of `links.csv`), one write at a time.
+5. Save the artifact in `utm/convention.json` as `"artifact": {"slug": "<slug>", "url":
+"<url>"}` and run `lint-convention` again.
+
+Then give the user the link and tell them to share the artifact with the team from Claude:
+anyone who should save links needs edit access.
+
+Where no artifact can be published, skip this section: links go to `utm/links.csv`, and
+`/utm:link` can write `utm/builder.html` to open in a browser.
+
 ## Show it working
 
 Summarize in a few lines: the preset and one example name, the channel groups, the approver,
 and the files written. Then build one example link with the new convention, the way
 `/utm:link` does (validate it and show the URL, the fields and the GA4 channel). Don't save
-it unless they say yes. Mention that `/utm:link` builds the next ones, and that the builder app
-is there for browsing.
+it unless they say yes. Give the builder's link again, and mention that `/utm:link` builds the
+next ones from a description and saves them to the builder.
 
 ## Importing a sheet
 

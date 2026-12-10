@@ -98,6 +98,74 @@ describe('utm.mjs', () => {
     assert.equal(out.template.platform, 'Meta Ads');
   });
 
+  it('append --dry-run: prints the row for the artifact and writes nothing', () => {
+    const stored = join(dir, 'stored.json');
+    writeFileSync(
+      stored,
+      [
+        { id: 'lnk_0004', data: { id: 'lnk_0004', channel: 'newsletter', campaign: 'x' } },
+        { id: 'lnk_0002', data: { channel: 'newsletter', campaign: 'y' } },
+      ]
+        .map((d) => JSON.stringify(d))
+        .join('\n')
+    );
+    const r = run(
+      [
+        'append',
+        '--convention',
+        convention,
+        '--links',
+        stored,
+        '--dry-run',
+        '--json',
+        JSON.stringify(story),
+      ],
+      { now }
+    );
+    assert.equal(r.code, 0);
+    assert.equal(r.out.saved, false);
+    assert.equal(r.out.row.id, 'lnk_0005');
+    assert.match(r.out.row.url, /utm_campaign=de-de-spring_sale-2026_03/);
+    assert.equal(readFileSync(stored, 'utf8').split('\n').length, 2);
+  });
+
+  it('reads stored links from a JSON array of rows as well as from CSV', () => {
+    const stored = join(dir, 'rows.json');
+    writeFileSync(stored, JSON.stringify([{ id: 'lnk_0009', channel: 'newsletter' }]));
+    const r = run(
+      [
+        'append',
+        '--convention',
+        convention,
+        '--links',
+        stored,
+        '--dry-run',
+        '--json',
+        JSON.stringify(story),
+      ],
+      { now }
+    );
+    assert.equal(r.out.row.id, 'lnk_0010');
+  });
+
+  it('append --dry-run still refuses a link with errors', () => {
+    const r = run(
+      [
+        'append',
+        '--convention',
+        convention,
+        '--links',
+        links,
+        '--dry-run',
+        '--json',
+        JSON.stringify({ ...story, channel: 'instagram_organic', content: 'banner' }),
+      ],
+      { now }
+    );
+    assert.equal(r.code, 1);
+    assert.equal(existsSync(links), false);
+  });
+
   it('append: refuses a link with errors and writes nothing', () => {
     const r = run(
       [

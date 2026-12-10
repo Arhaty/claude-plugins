@@ -1,9 +1,11 @@
 # utm
 
 A Claude plugin for teams that tag their links with UTM parameters. You set the naming convention
-once with `/utm:setup`. After that, describe a link in plain words ("Instagram story for the
-spring sale in Germany, pointing to the runners page") and Claude builds it from the convention,
-reuses values your team already saved, and refuses a value the convention doesn't allow.
+once with `/utm:setup`, and Claude publishes a builder: a Claude artifact your team shares, with
+every saved link in it and a form that checks each new one against the convention. Describe a link
+in plain words ("Instagram story for the spring sale in Germany, pointing to the runners page"),
+in the builder or in chat, and Claude fills the fields, reuses values your team already saved, and
+refuses a value the convention doesn't allow.
 
 Each link comes back with the GA4 default channel it will land in, so a link that would end up in
 Unassigned shows up before anyone clicks it.
@@ -27,7 +29,8 @@ Unassigned shows up before anyone clicks it.
 
 1. Run `/utm:setup`. It asks a few short rounds of questions: your brand and domains, how
    campaign names are built (pick a preset), which channels you use, and who approves a new
-   value. It writes three files to a `utm/` folder.
+   value. It writes three files to a `utm/` folder and publishes the builder as an artifact.
+   Share it with your team from Claude; anyone who saves links needs edit access.
 2. Ask for a link:
 
    ```text
@@ -43,7 +46,8 @@ Unassigned shows up before anyone clicks it.
    with a table of the five values, **new** next to the ones nobody saved before, and the GA4
    channel: Organic Social.
 
-3. Say yes to save it to `utm/links.csv`. Nothing is saved without a yes.
+3. Say yes to save it to the builder, where the whole team sees it. Nothing is saved without a
+   yes.
 
 You don't have to type `/utm:link`: "make me a tracking link for the newsletter" starts the same
 skill.
@@ -53,14 +57,17 @@ answer also gives the platform's URL parameter template, to paste once into the 
 
 ## The builder
 
-The builder is one HTML page for browsing links and building new ones by clicking. It has a links
-table with filters, a form that validates as you type, and reference pages for the channels, the
-naming rules and the fields.
+The builder is where the team works. It has a links table with filters, a form that validates as
+you type, and reference pages for the channels, the naming rules and the fields. Generate fills
+the form from a description, and Download CSV exports every link.
 
-- **As a Claude artifact**, Claude publishes it with your convention in it. Links are kept in the
-  artifact's storage, and Generate asks Claude to fill the form from a description.
-- **As a local file**, Claude writes `utm/builder.html` for you to open in a browser. Save
-  downloads an updated `links.csv`; Generate gives you a `/utm:link` line to paste back.
+It's a Claude artifact. Its storage holds the team's links, so a link saved from the form or from
+`/utm:link` in chat shows up for everyone the artifact is shared with. When the convention
+changes, `/utm:setup` publishes a new version of the same artifact.
+
+Where Claude can't publish an artifact, links go to `utm/links.csv` and the builder is a local
+file, `utm/builder.html`, to open in a browser. There, Save downloads an updated `links.csv` and
+Generate gives you a `/utm:link` line to paste back.
 
 ## Presets
 
@@ -87,12 +94,12 @@ channel you don't use.
 
 Setup writes these to `utm/` in your folder. Nothing else is written outside it.
 
-| File              | What it is                                                                            |
-| ----------------- | ------------------------------------------------------------------------------------- |
-| `convention.json` | The rules: campaign segments, channels, mediums, sources, closed lists, the approver. |
-| `CONVENTION.md`   | The same rules as a page to share with people who don't use Claude.                   |
-| `links.csv`       | Every saved link, one row each.                                                       |
-| `builder.html`    | The builder, only if you ask for it as a local file.                                  |
+| File              | What it is                                                                                                      |
+| ----------------- | --------------------------------------------------------------------------------------------------------------- |
+| `convention.json` | The rules: campaign segments, channels, mediums, sources, closed lists, the approver, and the builder artifact. |
+| `CONVENTION.md`   | The same rules as a page to share with people who don't use Claude.                                             |
+| `links.csv`       | Every saved link, one row each, when there's no builder artifact. Otherwise an export.                          |
+| `builder.html`    | The builder as a local file, where no artifact can be published.                                                |
 
 `convention.json` follows [schemas/convention.schema.json](schemas/convention.schema.json). Change
 it through `/utm:setup`, which checks it and writes `CONVENTION.md` again.
@@ -128,9 +135,10 @@ node ~/.claude/plugins/marketplaces/arhaty/plugins/utm/scripts/utm.mjs validate 
 
 ## Privacy
 
-utm has no server and no telemetry, and its scripts make no network calls. Your convention and
-links stay in your `utm/` folder, or, when you use the builder as a Claude artifact, in that
-artifact's storage, shared with whoever you share the artifact with. The builder's Generate button
+utm has no server and no telemetry, and its scripts make no network calls. Your links are kept in
+the builder artifact's storage in Claude, readable by whoever you share the artifact with. The
+convention is in your `utm/` folder and in the artifact's page. Without an artifact, everything
+stays in your `utm/` folder. The builder's Generate button
 in an artifact sends the description you typed and your convention to Claude, as any message to
 Claude does. The local builder makes no requests at all.
 

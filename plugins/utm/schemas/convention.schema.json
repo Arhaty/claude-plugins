@@ -204,6 +204,22 @@
           "type": "string"
         }
       }
+    },
+    "artifact": {
+      "description": "The builder published as a Claude artifact: where the team's links are stored.",
+      "type": "object",
+      "required": ["slug"],
+      "additionalProperties": false,
+      "properties": {
+        "slug": {
+          "type": "string",
+          "minLength": 1
+        },
+        "url": {
+          "type": "string",
+          "pattern": "^https://"
+        }
+      }
     }
   },
   "$defs": {

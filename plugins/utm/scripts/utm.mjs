@@ -7,7 +7,7 @@
  *   node utm.mjs channel         [--input <json>]
  *   node utm.mjs lint-convention --convention <file>
  *   node utm.mjs template        --convention <file> [--input <json>]
- *   node utm.mjs append          --convention <file> --links <csv> [--input <json>]
+ *   node utm.mjs append          --convention <file> --links <csv|json> [--dry-run] [--input <json>]
  *   node utm.mjs render          --convention <file> [--out <md>]
  *   node utm.mjs builder         --convention <file> [--links <csv>] --out <html>
  *
@@ -20,7 +20,9 @@
  * lint-convention   -> { ok, errors[], warnings[] }: schema errors and contradictions.
  * template   { channel, ...as validate } -> the ad platform's URL parameter template.
  * append     a link that validates -> adds one row to links.csv and prints it. Refuses, writing
- *            nothing, when the link has errors. The only command that writes links.csv.
+ *            nothing, when the link has errors. The only command that writes links.csv. With
+ *            --dry-run it prints the row and writes nothing: the row to store in the builder
+ *            artifact. --links takes links.csv or a JSON file of the artifact's stored links.
  * render     prints CONVENTION.md for the convention, or writes it to --out.
  * builder    writes the builder app with the convention and links in it.
  *
@@ -54,6 +56,7 @@ export const data = () => ({
 });
 
 class Usage extends Error {}
+const BOOLEAN_FLAGS = new Set(['--dry-run']);
 
 function parseArgs(argv) {
   const [command, ...rest] = argv;
@@ -61,6 +64,10 @@ function parseArgs(argv) {
   for (let i = 0; i < rest.length; i++) {
     const flag = rest[i];
     if (!flag.startsWith('--')) throw new Usage(`unexpected argument: ${flag}`);
+    if (BOOLEAN_FLAGS.has(flag)) {
+      opts[flag.slice(2)] = true;
+      continue;
+    }
     const value = rest[i + 1];
     if (value === undefined || (value.startsWith('--') && flag !== '--json')) {
       throw new Usage(`${flag} needs a value`);
@@ -86,7 +93,26 @@ function readInput(opts) {
   }
 }
 
-const readLinks = (path) => (path && existsSync(path) ? parseCsv(readFileSync(path, 'utf8')) : []);
+/**
+ * Saved links from links.csv, or from a JSON file of the builder artifact's stored links: an
+ * array or one object per line, each a row or a stored document { id, data }.
+ */
+export function readLinks(path) {
+  if (!path || !existsSync(path)) return [];
+  const text = readFileSync(path, 'utf8');
+  const start = text.trimStart()[0];
+  if (start !== '[' && start !== '{') return parseCsv(text);
+  const items =
+    start === '['
+      ? JSON.parse(text)
+      : text
+          .split(/\r?\n/)
+          .filter((line) => line.trim())
+          .map((line) => JSON.parse(line));
+  return items.map((item) =>
+    item && typeof item.data === 'object' ? { ...item.data, id: item.id ?? item.data.id } : item
+  );
+}
 
 function writeAtomic(path, text) {
   const tmp = join(dirname(path), `.${Date.now()}.utm.tmp`);
@@ -155,6 +181,7 @@ export function run(argv, { now = () => new Date() } = {}) {
         url: result.url,
         based_on: input.based_on ?? '',
       };
+      if (opts['dry-run']) return { code: 0, out: { saved: false, row } };
       writeAtomic(linksPath, toCsv([...links, row]));
       return { code: 0, out: { saved: true, row } };
     }
