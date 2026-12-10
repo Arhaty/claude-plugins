@@ -469,13 +469,14 @@ describe('the plugin tags its own link to its own rules', () => {
     const c = clone(preset('simple'));
     c.domains = ['arhaty.com'];
     c.default_destination = 'https://arhaty.com/claude-plugins/utm';
-    c.sources.push({ id: 'claude_plugin', mediums: ['referral'] });
+    c.sources.push({ id: 'claude', mediums: ['referral'] });
     const r = validate(
       c,
       {
         channel: 'partner',
-        source: 'claude_plugin',
-        campaign: 'utm_plugin',
+        source: 'claude',
+        campaign: 'claude_plugins',
+        content: 'utm_plugin',
         destination: c.default_destination,
       },
       ctx
