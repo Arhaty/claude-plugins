@@ -26,7 +26,9 @@ any value that changed.
 1. Segments are joined by `-`; words inside a segment by `_`. A segment never holds `-`.
 2. The number of segments equals `campaign.segments.length`. With `key_value`, each part is
    `key:value`, every key appears once, in any order.
-3. An unused segment is `xx`. `xx` is refused for a segment with `required: true`.
+3. An unused segment holds its placeholder: `global` for a country segment, `any` for a
+   language segment, `xx` for any other. A placeholder is refused for a segment with
+   `required: true`.
 4. `closed`: the value is one of `values`. `date`: `yyyy_mm`, month 01 to 12, the launch
    month. `country`: two letters on the ISO 3166-1 alpha-2 list in `data/iso.json` (and in
    `values`, if listed). `language`: two letters on the ISO 639-1 list there. `free`: any

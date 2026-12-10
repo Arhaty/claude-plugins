@@ -135,12 +135,54 @@ describe('validate: campaign', () => {
   it('accepts a campaign name with the right segments', () => {
     assert.equal(check({ segments: undefined, campaign: 'ch-de-spring_sale-2026_03' }).ok, true);
   });
-  it('fills an unused segment with xx', () => {
-    const r = check({ segments: { lang: 'de', campaign: 'spring_sale', date: '2026_03' } });
-    assert.equal(r.values.campaign, 'xx-de-spring_sale-2026_03');
+  it('fills an unused country with global and an unused language with any', () => {
+    const r = check({ segments: { campaign: 'spring_sale', date: '2026_03' } });
+    assert.equal(r.values.campaign, 'global-any-spring_sale-2026_03');
     assert.equal(r.ok, true);
   });
-  it('refuses xx in a required segment', () => {
+  it('accepts global and any typed in, and parses them from a campaign name', () => {
+    assert.equal(
+      check({ segments: { ...good.segments, country: 'global', lang: 'any' } }).ok,
+      true
+    );
+    assert.equal(
+      check({ segments: undefined, campaign: 'global-any-spring_sale-2026_03' }).ok,
+      true
+    );
+  });
+  it('fills any other unused segment with xx', () => {
+    const c = clone(preset('multi_product'));
+    const r = validate(
+      c,
+      {
+        channel: 'newsletter',
+        segments: { country: 'de', lang: 'de', campaign: 'spring_sale', date: '2026_03' },
+        destination: 'https://www.example.com/',
+      },
+      { ga4, iso }
+    );
+    assert.equal(r.values.campaign, 'de-de-xx-spring_sale-2026_03');
+  });
+  it('refuses xx for a country or language: those placeholders are global and any', () => {
+    assert.ok(has(check({ segments: { ...good.segments, country: 'xx' } }).errors, 'ISO 3166-1'));
+    assert.ok(has(check({ segments: { ...good.segments, lang: 'xx' } }).errors, 'ISO 639-1'));
+  });
+  it('uses a placeholder set on the segment', () => {
+    const c = clone(conv);
+    c.campaign.segments[0].placeholder = 'ww';
+    assert.equal(
+      check({ segments: { ...good.segments, country: '' } }, c).values.campaign.split('-')[0],
+      'ww'
+    );
+  });
+  it('refuses the placeholder in a required segment', () => {
+    const c = clone(conv);
+    c.campaign.segments[0].required = true;
+    assert.ok(
+      has(check({ segments: { ...good.segments, country: '' } }, c).errors, 'global is not allowed')
+    );
+  });
+  it('refuses an empty required segment', () => {
     const r = check({ segments: { ...good.segments, campaign: '' } });
     assert.ok(has(r.errors, 'Campaign is required here'));
   });

@@ -81,10 +81,10 @@ describe('lint-convention finds contradictions', () => {
     const r = lint((c) => (c.channels[2].channels[0].source = { fixed: 'google' }));
     assert.ok(r.errors.some((e) => e.includes('pairs source "google" with medium "email"')));
   });
-  it('a closed segment with no values, and xx listed as a value', () => {
+  it('a closed segment with no values, and a segment listing its own placeholder', () => {
     const r = lint((c) => {
       c.campaign.segments[1] = { name: 'lang', type: 'closed', values: [] };
-      c.campaign.segments[0].values = ['xx', 'de'];
+      c.campaign.segments[0].values = ['global', 'de'];
     });
     assert.ok(r.errors.some((e) => e.includes('closed but lists no values')));
     assert.ok(r.errors.some((e) => e.includes('placeholder')));

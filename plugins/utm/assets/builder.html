@@ -2148,6 +2148,10 @@ const UTM_KEYS = [
   'utm_id',
 ];
 const PLACEHOLDER = 'xx';
+/** What a segment holds when it doesn't apply: every country is global, any language is any. */
+const TYPE_PLACEHOLDER = { country: 'global', language: 'any' };
+const placeholderFor = (segment) =>
+  segment.placeholder ?? TYPE_PLACEHOLDER[segment.type] ?? PLACEHOLDER;
 const MAX_URL = 2000;
 
 const LABEL = {
@@ -2276,7 +2280,7 @@ function parseCampaign(name, convention) {
 function assembleCampaign(values, convention) {
   return convention.campaign.segments
     .map((s) => {
-      const value = values?.[s.name] ? slugSegment(values[s.name]) || PLACEHOLDER : PLACEHOLDER;
+      const value = (values?.[s.name] && slugSegment(values[s.name])) || placeholderFor(s);
       return isKeyValue(convention) ? `${s.key}:${value}` : value;
     })
     .join('-');
@@ -2435,7 +2439,7 @@ function validate(convention, proposal, { links = [], ga4, iso } = {}) {
       const clean = slugSegment(raw);
       if (raw && clean !== raw)
         warn('campaign', `${s.label ?? s.name} changed "${raw}" to "${clean}".`);
-      segmentValues[s.name] = clean || PLACEHOLDER;
+      segmentValues[s.name] = clean || placeholderFor(s);
     }
     values.campaign = assembleCampaign(segmentValues, convention);
   } else if (p.campaign) {
@@ -2452,11 +2456,11 @@ function validate(convention, proposal, { links = [], ga4, iso } = {}) {
     err('campaign', `required. Use the pattern ${campaignPattern(convention)}.`);
   if (segmentValues) {
     for (const s of convention.campaign.segments) {
-      const value = segmentValues[s.name] ?? PLACEHOLDER;
+      const none = placeholderFor(s);
+      const value = segmentValues[s.name] ?? none;
       const label = s.label ?? s.name;
-      if (value === PLACEHOLDER) {
-        if (s.required)
-          err('campaign', `${label} is required here; ${PLACEHOLDER} is not allowed.`);
+      if (value === none) {
+        if (s.required) err('campaign', `${label} is required here; ${none} is not allowed.`);
         continue;
       }
       if (!SEGMENT.test(value)) {
@@ -2867,8 +2871,8 @@ function lintConvention(convention, { schema, ga4 } = {}) {
     if (kv && !s.key) errors.push(`Segment "${s.name}" needs a key in the key_value preset`);
     if (s.type === 'closed' && !(s.values ?? []).length)
       errors.push(`Segment "${s.name}" is closed but lists no values`);
-    if (s.values?.includes(PLACEHOLDER))
-      errors.push(`Segment "${s.name}" lists "${PLACEHOLDER}", which is the placeholder`);
+    if (s.values?.includes(placeholderFor(s)))
+      errors.push(`Segment "${s.name}" lists "${placeholderFor(s)}", which is its placeholder`);
   }
   if (kv)
     dup(
@@ -4026,7 +4030,7 @@ function newPage(main, r) {
         };
         if (s.type === 'closed') {
           const group = h('div', { class: 'chips', role: 'group', 'aria-label': label });
-          const values = [...(s.values ?? []), ...(s.required ? [] : [PLACEHOLDER])];
+          const values = [...(s.values ?? []), ...(s.required ? [] : [placeholderFor(s)])];
           const draw = () => {
             group.replaceChildren(
               ...values.map((v) =>
@@ -4034,7 +4038,7 @@ function newPage(main, r) {
                   'button',
                   {
                     type: 'button',
-                    'aria-pressed': String((f.segments[s.name] || PLACEHOLDER) === v),
+                    'aria-pressed': String((f.segments[s.name] || placeholderFor(s)) === v),
                     onclick: () => (set(v), draw()),
                   },
                   v
@@ -4059,7 +4063,7 @@ function newPage(main, r) {
             const local = new Set();
             for (const l of links) {
               const v = segmentValues(l);
-              if (!v || v === PLACEHOLDER) continue;
+              if (!v || v === placeholderFor(s)) continue;
               counts.set(v, (counts.get(v) ?? 0) + 1);
               if (inChannel(l)) local.add(v);
             }
@@ -4099,7 +4103,7 @@ function newPage(main, r) {
         h(
           'p',
           { class: 'help' },
-          `Pattern: ${campaignPattern(convention)}. Use xx for a segment that doesn't apply. Add the launch month as yyyy_mm.`
+          `Pattern: ${campaignPattern(convention)}. Use global for every country, any for any language, and xx for any other segment that doesn't apply. Add the launch month as yyyy_mm.`
         ),
         preview
       );
@@ -4263,7 +4267,7 @@ function newPage(main, r) {
       f.segments = Object.fromEntries(
         convention.campaign.segments.map((s) => [
           s.name,
-          slugSegment(a.segments?.[s.name] ?? '') || PLACEHOLDER,
+          slugSegment(a.segments?.[s.name] ?? '') || placeholderFor(s),
         ])
       );
     lines.push(
@@ -4355,7 +4359,7 @@ function generatePrompt(description) {
     'Rules:',
     '- Start from the closest saved link and reuse its channel, campaign and content when they fit. Invent a value only when nothing saved fits.',
     '- channel must be one of the convention channel ids. source must be one the channel allows.',
-    '- Values are lowercase with words joined by _. Use "xx" for a campaign segment that does not apply. Dates are the launch month as yyyy_mm.',
+    '- Values are lowercase with words joined by _. A campaign segment that does not apply is "global" for country, "any" for language, and "xx" otherwise. Dates are the launch month as yyyy_mm.',
     '- Never put the source, medium or channel in the campaign name.',
     '- If the description implies several links (one per network or per creative), fill the first and set count to how many.',
     `Answer with JSON only: { "channel": string, "source": string, ${shape}, "content": string, "term": string, "destination": string or null, "description": string, "based_on": saved link id or null, "count": number }`,
@@ -4806,7 +4810,7 @@ function namingPage(main) {
       h(
         'li',
         {},
-        'A segment that does not apply is xx, so every name has the same number of segments.'
+        'A segment that does not apply is global for country, any for language and xx otherwise, so every name has the same number of segments.'
       ),
       h('li', {}, 'Dates are the launch month, yyyy_mm.'),
       h(
@@ -4862,7 +4866,7 @@ function namingExamples(example) {
     rows.push([
       parts.slice(1).join('-'),
       'Bad',
-      'A segment is missing. Use xx instead of leaving it out.',
+      'A segment is missing. Use global, any or xx instead of leaving it out.',
     ]);
   rows.push([
     `${parts[0]}_instagram${parts.length > 1 ? `-${parts.slice(1).join('-')}` : ''}`,

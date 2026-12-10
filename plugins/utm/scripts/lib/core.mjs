@@ -16,6 +16,10 @@ export const UTM_KEYS = [
   'utm_id',
 ];
 export const PLACEHOLDER = 'xx';
+/** What a segment holds when it doesn't apply: every country is global, any language is any. */
+export const TYPE_PLACEHOLDER = { country: 'global', language: 'any' };
+export const placeholderFor = (segment) =>
+  segment.placeholder ?? TYPE_PLACEHOLDER[segment.type] ?? PLACEHOLDER;
 export const MAX_URL = 2000;
 
 const LABEL = {
@@ -144,7 +148,7 @@ export function parseCampaign(name, convention) {
 export function assembleCampaign(values, convention) {
   return convention.campaign.segments
     .map((s) => {
-      const value = values?.[s.name] ? slugSegment(values[s.name]) || PLACEHOLDER : PLACEHOLDER;
+      const value = (values?.[s.name] && slugSegment(values[s.name])) || placeholderFor(s);
       return isKeyValue(convention) ? `${s.key}:${value}` : value;
     })
     .join('-');
@@ -303,7 +307,7 @@ export function validate(convention, proposal, { links = [], ga4, iso } = {}) {
       const clean = slugSegment(raw);
       if (raw && clean !== raw)
         warn('campaign', `${s.label ?? s.name} changed "${raw}" to "${clean}".`);
-      segmentValues[s.name] = clean || PLACEHOLDER;
+      segmentValues[s.name] = clean || placeholderFor(s);
     }
     values.campaign = assembleCampaign(segmentValues, convention);
   } else if (p.campaign) {
@@ -320,11 +324,11 @@ export function validate(convention, proposal, { links = [], ga4, iso } = {}) {
     err('campaign', `required. Use the pattern ${campaignPattern(convention)}.`);
   if (segmentValues) {
     for (const s of convention.campaign.segments) {
-      const value = segmentValues[s.name] ?? PLACEHOLDER;
+      const none = placeholderFor(s);
+      const value = segmentValues[s.name] ?? none;
       const label = s.label ?? s.name;
-      if (value === PLACEHOLDER) {
-        if (s.required)
-          err('campaign', `${label} is required here; ${PLACEHOLDER} is not allowed.`);
+      if (value === none) {
+        if (s.required) err('campaign', `${label} is required here; ${none} is not allowed.`);
         continue;
       }
       if (!SEGMENT.test(value)) {
@@ -735,8 +739,8 @@ export function lintConvention(convention, { schema, ga4 } = {}) {
     if (kv && !s.key) errors.push(`Segment "${s.name}" needs a key in the key_value preset`);
     if (s.type === 'closed' && !(s.values ?? []).length)
       errors.push(`Segment "${s.name}" is closed but lists no values`);
-    if (s.values?.includes(PLACEHOLDER))
-      errors.push(`Segment "${s.name}" lists "${PLACEHOLDER}", which is the placeholder`);
+    if (s.values?.includes(placeholderFor(s)))
+      errors.push(`Segment "${s.name}" lists "${placeholderFor(s)}", which is its placeholder`);
   }
   if (kv)
     dup(

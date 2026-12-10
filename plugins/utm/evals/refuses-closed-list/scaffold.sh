@@ -19,7 +19,7 @@ cat > utm/convention.json <<'JSON'
         "name": "country",
         "label": "Country",
         "type": "country",
-        "help": "ISO 3166-1 alpha-2 country code, or xx for every country"
+        "help": "ISO 3166-1 alpha-2 country code, or global for every country"
       },
       {
         "name": "campaign",

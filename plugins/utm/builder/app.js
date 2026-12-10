@@ -1141,7 +1141,7 @@ function newPage(main, r) {
         };
         if (s.type === 'closed') {
           const group = h('div', { class: 'chips', role: 'group', 'aria-label': label });
-          const values = [...(s.values ?? []), ...(s.required ? [] : [PLACEHOLDER])];
+          const values = [...(s.values ?? []), ...(s.required ? [] : [placeholderFor(s)])];
           const draw = () => {
             group.replaceChildren(
               ...values.map((v) =>
@@ -1149,7 +1149,7 @@ function newPage(main, r) {
                   'button',
                   {
                     type: 'button',
-                    'aria-pressed': String((f.segments[s.name] || PLACEHOLDER) === v),
+                    'aria-pressed': String((f.segments[s.name] || placeholderFor(s)) === v),
                     onclick: () => (set(v), draw()),
                   },
                   v
@@ -1174,7 +1174,7 @@ function newPage(main, r) {
             const local = new Set();
             for (const l of links) {
               const v = segmentValues(l);
-              if (!v || v === PLACEHOLDER) continue;
+              if (!v || v === placeholderFor(s)) continue;
               counts.set(v, (counts.get(v) ?? 0) + 1);
               if (inChannel(l)) local.add(v);
             }
@@ -1214,7 +1214,7 @@ function newPage(main, r) {
         h(
           'p',
           { class: 'help' },
-          `Pattern: ${campaignPattern(convention)}. Use xx for a segment that doesn't apply. Add the launch month as yyyy_mm.`
+          `Pattern: ${campaignPattern(convention)}. Use global for every country, any for any language, and xx for any other segment that doesn't apply. Add the launch month as yyyy_mm.`
         ),
         preview
       );
@@ -1378,7 +1378,7 @@ function newPage(main, r) {
       f.segments = Object.fromEntries(
         convention.campaign.segments.map((s) => [
           s.name,
-          slugSegment(a.segments?.[s.name] ?? '') || PLACEHOLDER,
+          slugSegment(a.segments?.[s.name] ?? '') || placeholderFor(s),
         ])
       );
     lines.push(
@@ -1470,7 +1470,7 @@ function generatePrompt(description) {
     'Rules:',
     '- Start from the closest saved link and reuse its channel, campaign and content when they fit. Invent a value only when nothing saved fits.',
     '- channel must be one of the convention channel ids. source must be one the channel allows.',
-    '- Values are lowercase with words joined by _. Use "xx" for a campaign segment that does not apply. Dates are the launch month as yyyy_mm.',
+    '- Values are lowercase with words joined by _. A campaign segment that does not apply is "global" for country, "any" for language, and "xx" otherwise. Dates are the launch month as yyyy_mm.',
     '- Never put the source, medium or channel in the campaign name.',
     '- If the description implies several links (one per network or per creative), fill the first and set count to how many.',
     `Answer with JSON only: { "channel": string, "source": string, ${shape}, "content": string, "term": string, "destination": string or null, "description": string, "based_on": saved link id or null, "count": number }`,
@@ -1921,7 +1921,7 @@ function namingPage(main) {
       h(
         'li',
         {},
-        'A segment that does not apply is xx, so every name has the same number of segments.'
+        'A segment that does not apply is global for country, any for language and xx otherwise, so every name has the same number of segments.'
       ),
       h('li', {}, 'Dates are the launch month, yyyy_mm.'),
       h(
@@ -1977,7 +1977,7 @@ function namingExamples(example) {
     rows.push([
       parts.slice(1).join('-'),
       'Bad',
-      'A segment is missing. Use xx instead of leaving it out.',
+      'A segment is missing. Use global, any or xx instead of leaving it out.',
     ]);
   rows.push([
     `${parts[0]}_instagram${parts.length > 1 ? `-${parts.slice(1).join('-')}` : ''}`,

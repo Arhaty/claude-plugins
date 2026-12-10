@@ -65,7 +65,7 @@ naming rules and the fields.
 ## Presets
 
 Every preset joins segments with `-` and words inside a segment with `_`. A segment that doesn't
-apply is `xx`, a code ISO 3166 reserves for users, so it can't clash with a country or language.
+apply is `global` for country, `any` for language, and `xx` for anything else.
 Dates are the launch month.
 
 | Preset          | Campaign name                                    | Example                                                  |

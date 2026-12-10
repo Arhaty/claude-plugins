@@ -11,13 +11,13 @@
         "name": "country",
         "label": "Country",
         "type": "country",
-        "help": "ISO 3166-1 alpha-2 country code, or xx for every country"
+        "help": "ISO 3166-1 alpha-2 country code, or global for every country"
       },
       {
         "name": "lang",
         "label": "Language",
         "type": "language",
-        "help": "ISO 639-1 language code"
+        "help": "ISO 639-1 language code, or any for every language"
       },
       {
         "name": "campaign",

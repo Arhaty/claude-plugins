@@ -12,7 +12,7 @@
       "copied_from": "https://github.com/datasets/language-codes/blob/main/data/language-codes.csv",
       "checked": "2026-12-08"
     },
-    "note": "Both lists are stored lowercase, as the convention writes them. The convention's placeholder is xx, a user-assigned code in ISO 3166-1 that the standard never gives to a country, and not an ISO 639-1 code.",
+    "note": "Both lists are stored lowercase, as the convention writes them. A country segment that doesn't apply is global and a language segment is any; neither is a code in these lists. Other segments use xx, a user-assigned code in ISO 3166-1 that the standard never gives to a country.",
     "placeholder_url": "https://en.wikipedia.org/wiki/ISO_3166-1_alpha-2#User-assigned_code_elements"
   },
   "country": [
