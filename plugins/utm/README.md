@@ -133,6 +133,11 @@ You can run the checks yourself:
 node ~/.claude/plugins/marketplaces/arhaty/plugins/utm/scripts/utm.mjs validate --convention utm/convention.json --links utm/links.csv --json '{"channel":"newsletter","segments":{"country":"de","campaign":"spring_sale","date":"2026_03"},"destination":"https://www.example.com/"}'
 ```
 
+## Learn more
+
+The [UTM tracking guide](https://arhaty.com/guides/utm-tracking?utm_source=github&utm_medium=referral&utm_campaign=claude_plugins&utm_content=utm_readme)
+covers UTMs from the basics to rolling a convention out across a team.
+
 ## Privacy
 
 utm has no server and no telemetry, and its scripts make no network calls. Your links are kept in
@@ -142,8 +147,9 @@ stays in your `utm/` folder. The builder's Generate button
 in an artifact sends the description you typed and your convention to Claude, as any message to
 Claude does. The local builder makes no requests at all.
 
-The builder shows the Arhaty logo and a "Made by Arhaty" link at the bottom of its sidebar. It's
-a plain link: nothing is loaded from it.
+The builder shows the Arhaty logo and a "Made by Arhaty" link at the bottom of its sidebar, and
+setup ends with a link to the UTM tracking guide. Both are plain links: nothing is loaded from
+them unless you click.
 
 ## What it does not do
 
