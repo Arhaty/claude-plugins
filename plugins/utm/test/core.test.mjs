@@ -476,7 +476,7 @@ describe('the plugin tags its own link to its own rules', () => {
         channel: 'partner',
         source: 'claude',
         campaign: 'claude_plugins',
-        content: 'utm_plugin',
+        content: 'utm_builder',
         destination: c.default_destination,
       },
       ctx
