@@ -1,0 +1,28 @@
+schema_version: '1.1'
+name: link-triggers
+description: >-
+  "Make me a tracking link for..." runs the link skill without /utm:link, and the link follows the
+  convention.
+tags: [link, trigger, behaviour]
+execution:
+  prompt: >-
+    Make me a tracking link for our LinkedIn post about the spring sale in Germany, launching March
+    2026. It goes to https://www.example.com/sale
+  max_turns: 12
+  allowed_tools: [Read, Glob, Grep, Skill, Bash]
+context:
+  scaffold_script: scaffold.sh
+graders:
+  - name: runs-link
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:utm:)?link"'
+  - name: follows-convention
+    type: llm
+    weight: 3
+    focus: last_message
+    criteria: >-
+      PASS if the reply gives one URL to https://www.example.com/sale with utm_source=linkedin,
+      utm_medium=social and utm_campaign=de-spring_sale-2026_03, names the GA4 channel as Organic
+      Social, and asks before saving. FAIL if the campaign name holds "linkedin" or "social", the
+      medium is anything else, or it says the link was saved.

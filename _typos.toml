@@ -7,4 +7,11 @@
 locale = "en"
 
 [files]
-extend-exclude = ["pnpm-lock.yaml", "**/CHANGELOG.md"]
+# The utm data files are lists of ISO codes and GA4 source domains, and builder.html inlines them.
+extend-exclude = [
+  "pnpm-lock.yaml",
+  "**/CHANGELOG.md",
+  "plugins/utm/data/iso.json",
+  "plugins/utm/data/ga4-channels.json",
+  "plugins/utm/assets/builder.html",
+]

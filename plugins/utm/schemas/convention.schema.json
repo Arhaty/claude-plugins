@@ -1,0 +1,402 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/arhaty/claude-plugins/main/plugins/utm/schemas/convention.schema.json",
+  "title": "UTM naming convention",
+  "description": "utm/convention.json: the team's rules for every tracking link. Written by /utm:setup, read by /utm:link and the builder app.",
+  "type": "object",
+  "required": [
+    "version",
+    "brand",
+    "domains",
+    "default_destination",
+    "campaign",
+    "channels",
+    "mediums",
+    "sources",
+    "utm_id",
+    "approver"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "version": {
+      "description": "Schema version. 1 is the only version so far.",
+      "const": 1
+    },
+    "brand": {
+      "description": "The company name shown at the top of the builder app.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60
+    },
+    "domains": {
+      "description": "The team's own domains. A link placed on one of these sites is internal and is never tagged.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/domain"
+      }
+    },
+    "default_destination": {
+      "description": "The page a new link points to unless the user names another.",
+      "type": "string",
+      "pattern": "^https?://"
+    },
+    "campaign": {
+      "type": "object",
+      "required": ["preset", "segments", "separator_between", "separator_within", "placeholder"],
+      "additionalProperties": false,
+      "properties": {
+        "preset": {
+          "enum": [
+            "simple",
+            "dated",
+            "geo",
+            "geo_lang",
+            "multi_product",
+            "full",
+            "key_value",
+            "custom"
+          ]
+        },
+        "segments": {
+          "description": "In order. With the key_value preset every segment has a key and the order is free.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/segment"
+          }
+        },
+        "separator_between": {
+          "const": "-"
+        },
+        "separator_within": {
+          "const": "_"
+        },
+        "placeholder": {
+          "const": "xx",
+          "description": "What a segment holds when it doesn't apply and has no placeholder of its own. Country segments default to global and language segments to any."
+        },
+        "example": {
+          "type": "string"
+        }
+      }
+    },
+    "channels": {
+      "description": "Channel groups, in the order the builder lists them.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "channels"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "note": {
+            "type": "string"
+          },
+          "channels": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/$defs/channel"
+            }
+          }
+        }
+      }
+    },
+    "mediums": {
+      "description": "The closed list of utm_medium values, each with the GA4 default channel it is meant to land in.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "ga4"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/value"
+          },
+          "ga4": {
+            "$ref": "#/$defs/ga4_channel"
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "sources": {
+      "description": "The closed list of utm_source values, each with the mediums it may pair with.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "mediums"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/value"
+          },
+          "mediums": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/$defs/value"
+            }
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "utm_id": {
+      "description": "Whether each saved link carries a short stable utm_id.",
+      "type": "object",
+      "required": ["enabled"],
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "prefix": {
+          "description": "Put before a zero-padded counter: lnk_0001.",
+          "type": "string",
+          "pattern": "^[a-z0-9_]{1,12}$"
+        }
+      }
+    },
+    "approver": {
+      "description": "Who approves a new value: 'anyone', or a role or name, and how to ask.",
+      "type": "string",
+      "minLength": 1
+    },
+    "fields": {
+      "description": "What each UTM field holds, in the team's words. Shown on the Field mapping page.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "utm_source": {
+          "type": "string"
+        },
+        "utm_medium": {
+          "type": "string"
+        },
+        "utm_campaign": {
+          "type": "string"
+        },
+        "utm_content": {
+          "type": "string"
+        },
+        "utm_term": {
+          "type": "string"
+        },
+        "utm_id": {
+          "type": "string"
+        }
+      }
+    },
+    "artifact": {
+      "description": "The builder published as a Claude artifact: where the team's links are stored.",
+      "type": "object",
+      "required": ["slug"],
+      "additionalProperties": false,
+      "properties": {
+        "slug": {
+          "type": "string",
+          "minLength": 1
+        },
+        "url": {
+          "type": "string",
+          "pattern": "^https://"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$"
+    },
+    "value": {
+      "description": "A UTM value: lowercase letters, digits, _ and -.",
+      "type": "string",
+      "pattern": "^[a-z0-9]+([_-][a-z0-9]+)*$"
+    },
+    "domain": {
+      "type": "string",
+      "pattern": "^([a-z0-9]([a-z0-9-]*[a-z0-9])?\\.)+[a-z]{2,}$"
+    },
+    "ga4_channel": {
+      "enum": [
+        "Affiliates",
+        "AI Assistant",
+        "Audio",
+        "Cross-network",
+        "Direct",
+        "Display",
+        "Email",
+        "Mobile Push Notifications",
+        "Organic Search",
+        "Organic Shopping",
+        "Organic Social",
+        "Organic Video",
+        "Paid Other",
+        "Paid Search",
+        "Paid Shopping",
+        "Paid Social",
+        "Paid Video",
+        "Referral",
+        "SMS",
+        "Unassigned"
+      ]
+    },
+    "segment": {
+      "type": "object",
+      "required": ["name", "type"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/id"
+        },
+        "label": {
+          "type": "string"
+        },
+        "type": {
+          "description": "closed: one of values. free: any slug. date: yyyy_mm, the launch month. country: ISO 3166-1 alpha-2. language: ISO 639-1.",
+          "enum": ["closed", "free", "date", "country", "language"]
+        },
+        "values": {
+          "description": "For closed segments, the allowed values. For country and language, an optional shorter list.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$"
+          }
+        },
+        "key": {
+          "description": "The key written before ':' in the key_value preset.",
+          "type": "string",
+          "pattern": "^[a-z0-9]+$"
+        },
+        "required": {
+          "description": "When true, the segment's placeholder is refused.",
+          "type": "boolean"
+        },
+        "help": {
+          "type": "string"
+        },
+        "placeholder": {
+          "description": "What the segment holds when it doesn't apply. Defaults to global for a country segment, any for a language segment, and the campaign's placeholder otherwise.",
+          "type": "string",
+          "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$"
+        }
+      }
+    },
+    "channel": {
+      "type": "object",
+      "required": ["id", "name", "source", "medium"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source": {
+          "description": "fixed: always this source. one_of: one of these. any: any listed source that pairs with the medium.",
+          "oneOf": [
+            {
+              "type": "object",
+              "required": ["fixed"],
+              "additionalProperties": false,
+              "properties": {
+                "fixed": {
+                  "$ref": "#/$defs/value"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "required": ["one_of"],
+              "additionalProperties": false,
+              "properties": {
+                "one_of": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "$ref": "#/$defs/value"
+                  }
+                }
+              }
+            },
+            {
+              "type": "object",
+              "required": ["any"],
+              "additionalProperties": false,
+              "properties": {
+                "any": {
+                  "const": true
+                }
+              }
+            }
+          ]
+        },
+        "medium": {
+          "$ref": "#/$defs/value"
+        },
+        "content": {
+          "description": "Allowed utm_content values (sub-channel, ad group or format). open: other slugs may be created. No content key: the channel has no sub-channel.",
+          "type": "object",
+          "required": ["values"],
+          "additionalProperties": false,
+          "properties": {
+            "values": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/value"
+              }
+            },
+            "open": {
+              "type": "boolean"
+            }
+          }
+        },
+        "term": {
+          "description": "utm_term (creative or keyword). pattern is a regular expression a value must match.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "pattern": {
+              "type": "string"
+            },
+            "example": {
+              "type": "string"
+            },
+            "note": {
+              "type": "string"
+            }
+          }
+        },
+        "platform": {
+          "description": "The ad platform the link is built in, for its URL parameter template.",
+          "enum": ["google_ads", "meta", "linkedin", "microsoft_ads"]
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}
