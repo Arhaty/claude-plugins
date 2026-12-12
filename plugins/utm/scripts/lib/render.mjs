@@ -6,7 +6,7 @@
 import { assembleCampaign, campaignPattern, channelSources } from './core.mjs';
 
 export const ARHATY_URL =
-  'https://arhaty.com/claude-plugins/utm?utm_source=claude&utm_medium=referral&utm_campaign=claude_plugins&utm_content=utm_plugin&utm_term=builder';
+  'https://arhaty.com/claude-plugins/utm?utm_source=claude&utm_medium=referral&utm_campaign=claude_plugins&utm_content=utm_builder';
 
 const code = (v) => `\`${v}\``;
 const cell = (v) =>
