@@ -2,5 +2,5 @@
   "plugins/canon": "0.8.0",
   "plugins/write": "0.3.0",
   "plugins/pulse": "0.1.0",
-  "plugins/utm": "0.1.1"
+  "plugins/utm": "0.2.0"
 }
