@@ -27,7 +27,7 @@ Unassigned shows up before anyone clicks it.
 
 ## Two minutes
 
-1. Run `/utm:setup`. It asks a few short rounds of questions: your brand and domains, how
+1. Run `/utm:setup`. It asks a few short rounds of questions: your brand, domains and main pages, how
    campaign names are built (pick a preset), which channels you use, and who approves a new
    value. It writes three files to a `utm/` folder and publishes the builder as an artifact.
    Share it with your team from Claude; anyone who saves links needs edit access.
@@ -103,6 +103,11 @@ Setup writes these to `utm/` in your folder. Nothing else is written outside it.
 
 `convention.json` follows [schemas/convention.schema.json](schemas/convention.schema.json). Change
 it through `/utm:setup`, which checks it and writes `CONVENTION.md` again.
+
+`pages` is optional: the pages links usually point to, each a `url` on one of your `domains` and
+a short `label`. Setup can read them from your `sitemap.xml`. With `pages`, a link described as
+"to the pricing page" goes to that page, and the builder's Destination URL lists them by label.
+Without it, every link goes to `default_destination` unless you give a URL.
 
 `links.csv` has these columns, in this order:
 

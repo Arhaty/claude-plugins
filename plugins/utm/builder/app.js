@@ -75,16 +75,22 @@ function h(tag, attrs = {}, ...children) {
   return el;
 }
 
+/* Outlines by default (svg.icon has no fill). An entry with `solid` is filled with currentColor;
+ * copy keeps its back sheet as a stroked second path so it still reads as two sheets. */
 const ICONS = {
   plus: 'M8 3v10M3 8h10',
-  copy: 'M5.5 5.5h7v7h-7zM3.5 10.5v-7h7',
+  copy: [{ d: 'M5.5 5.5h7v7h-7z', solid: true }, { d: 'M3.5 10.5v-7h7' }],
   edit: 'M10.5 3.5l2 2-7 7h-2v-2z',
   template: 'M3.5 3.5h9v9h-9zM3.5 7h9M7 7v5.5',
   archive: 'M2.5 4h11v2.5h-11zM3.5 6.5v6h9v-6M6.5 9h3',
   restore: 'M3 8a5 5 0 1 0 1.5-3.5M3 3v2.5h2.5',
   chevron: 'M4 6l4 4 4-4',
-  sparkle:
-    'M8 2l1.3 3.7L13 7l-3.7 1.3L8 12l-1.3-3.7L3 7l3.7-1.3zM12.5 11.5l.5 1.5 1.5.5-1.5.5-.5 1.5-.5-1.5-1.5-.5 1.5-.5z',
+  sparkle: [
+    {
+      d: 'M8 2l1.3 3.7L13 7l-3.7 1.3L8 12l-1.3-3.7L3 7l3.7-1.3zM12.5 11.5l.5 1.5 1.5.5-1.5.5-.5 1.5-.5-1.5-1.5-.5 1.5-.5z',
+      solid: true,
+    },
+  ],
   menu: 'M2.5 4.5h11M2.5 8h11M2.5 11.5h11',
   check: 'M3.5 8.5l3 3 6-7',
   up: 'M8 12V4M4.5 7.5L8 4l3.5 3.5',
@@ -97,9 +103,13 @@ function icon(name) {
   svg.setAttribute('class', 'icon');
   svg.setAttribute('aria-hidden', 'true');
   svg.setAttribute('focusable', 'false');
-  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-  path.setAttribute('d', ICONS[name]);
-  svg.append(path);
+  const parts = typeof ICONS[name] === 'string' ? [{ d: ICONS[name] }] : ICONS[name];
+  for (const part of parts) {
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', part.d);
+    if (part.solid) path.setAttribute('fill', 'currentColor');
+    svg.append(path);
+  }
   return svg;
 }
 
@@ -1253,26 +1263,19 @@ function newPage(main, r) {
         })
       );
     }
-    const dest = h('input', {
-      type: 'url',
-      id: 'destination',
-      value: f.destination,
-      'aria-describedby': 'destination-help',
-      inputmode: 'url',
-    });
-    dest.addEventListener('input', () => ((f.destination = dest.value.trim()), updateResult()));
     details.append(
-      h(
-        'div',
-        { class: 'field' },
-        h('label', { for: 'destination', class: 'label' }, 'Destination URL'),
-        dest,
-        h(
-          'p',
-          { class: 'help', id: 'destination-help' },
-          'The page people land on. Tags go on the end, so the page does not change.'
-        )
-      )
+      combobox({
+        id: 'destination',
+        label: 'Destination URL',
+        placeholder: 'Search pages or paste a URL',
+        help: 'The page people land on. Tags go on the end, so the page does not change.',
+        value: f.destination,
+        options: () => destinationOptions(convention, links),
+        slugger: (v) => v.trim(),
+        createLabel: 'Use',
+        inputmode: 'url',
+        onChange: (v) => ((f.destination = v), updateResult()),
+      })
     );
   }
 
@@ -1368,8 +1371,7 @@ function newPage(main, r) {
         : (channelSources(convention, ch)[0] ?? ''),
       content: slug(a.content ?? ''),
       term: slug(a.term ?? ''),
-      destination:
-        a.destination && /^https?:\/\//.test(a.destination) ? a.destination : f.destination,
+      destination: ownDestination(a.destination, convention.domains) ?? f.destination,
       description: String(a.description ?? f.describe),
       based_on: based ? based.id : '',
     });
@@ -1386,6 +1388,10 @@ function newPage(main, r) {
         ? `Started from ${based.description || based.id}.`
         : 'Nothing similar saved yet, so this is new.'
     );
+    const page = (convention.pages ?? []).find((p) => p.url === f.destination);
+    if (a.destination && !ownDestination(a.destination, convention.domains))
+      lines.push(`Kept ${f.destination}: the suggested page is not on your domains.`);
+    else if (page) lines.push(`Points to ${page.label}. Change it below if that's wrong.`);
     const result = validate(convention, proposal(), { links: allLinks(), ga4: GA4, iso: ISO });
     lines.push(
       result.new.length ? `New: ${result.new.join(', ')}.` : 'Every value is already in use.'
@@ -1449,35 +1455,7 @@ function usageOptions(links, field, inChannel) {
 }
 
 function generatePrompt(description) {
-  const links = allLinks()
-    .filter((l) => l.status !== 'archived')
-    .slice(-150)
-    .map(({ id, description: d, channel, source, campaign, content, term, destination }) => ({
-      id,
-      description: d,
-      channel,
-      source,
-      campaign,
-      content,
-      term,
-      destination,
-    }));
-  const shape = isSimple()
-    ? '"campaign": string'
-    : `"segments": { ${convention.campaign.segments.map((s) => `"${s.name}": string`).join(', ')} }`;
-  return [
-    'You map a plain-language description of a marketing link to the fields of a UTM naming convention. You only map: code checks every value afterwards.',
-    'Rules:',
-    '- Start from the closest saved link and reuse its channel, campaign and content when they fit. Invent a value only when nothing saved fits.',
-    '- channel must be one of the convention channel ids. source must be one the channel allows.',
-    '- Values are lowercase with words joined by _. A campaign segment that does not apply is "global" for country, "any" for language, and "xx" otherwise. Dates are the launch month as yyyy_mm.',
-    '- Never put the source, medium or channel in the campaign name.',
-    '- If the description implies several links (one per network or per creative), fill the first and set count to how many.',
-    `Answer with JSON only: { "channel": string, "source": string, ${shape}, "content": string, "term": string, "destination": string or null, "description": string, "based_on": saved link id or null, "count": number }`,
-    `Convention: ${JSON.stringify({ campaign: convention.campaign, channels: convention.channels, default_destination: convention.default_destination })}`,
-    `Saved links: ${JSON.stringify(links)}`,
-    `Description: ${description}`,
-  ].join('\n');
+  return buildGeneratePrompt(convention, allLinks(), description);
 }
 
 // ---------------------------------------------------------------- result card
@@ -1685,6 +1663,8 @@ function combobox({
   create = true,
   slugger = (v) => v,
   display = (v) => v,
+  createLabel = 'Create',
+  inputmode = null,
 }) {
   const listId = `${id}-list-${++comboCount}`;
   const helpId = `${id}-help`;
@@ -1698,6 +1678,7 @@ function combobox({
     'aria-describedby': help ? helpId : null,
     placeholder,
     autocomplete: 'off',
+    inputmode,
     value: value ? display(value) : '',
   });
   const list = h('ul', { role: 'listbox', id: listId, 'aria-label': label, hidden: true });
@@ -1741,7 +1722,7 @@ function combobox({
       const opt = h(
         'li',
         { role: 'option', id: `${listId}-${i}`, 'aria-selected': String(i === active) },
-        h('span', {}, o.create ? `Create “${o.value}”` : (o.label ?? o.value)),
+        h('span', {}, o.create ? `${createLabel} “${o.value}”` : (o.label ?? o.value)),
         o.create
           ? h('span', { class: 'badge' }, 'new')
           : h('span', { class: 'count', 'aria-label': `${o.count} links` }, String(o.count ?? 0))

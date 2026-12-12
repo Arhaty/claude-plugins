@@ -93,3 +93,24 @@ describe('no network calls in the scripts', () => {
     }
   });
 });
+
+describe('icons', () => {
+  const app = readFileSync(join(PLUGIN, 'builder', 'app.js'), 'utf8');
+  const icons = app.slice(app.indexOf('const ICONS = {'), app.indexOf('function icon('));
+
+  it('the Generate sparkle is solid', () => {
+    assert.match(icons, /sparkle: \[\s*\{\s*d: '[^']+',\s*solid: true,?\s*\}/);
+  });
+
+  it('the copy icon fills its front sheet and strokes its back sheet', () => {
+    assert.match(
+      icons,
+      /copy: \[\{ d: 'M5\.5 5\.5h7v7h-7z', solid: true \}, \{ d: 'M3\.5 10\.5v-7h7' \}\]/
+    );
+  });
+
+  it('solid parts are filled with currentColor; the other icons stay outlines', () => {
+    assert.match(app, /if \(part\.solid\) path\.setAttribute\('fill', 'currentColor'\)/);
+    assert.equal((icons.match(/solid: true/g) ?? []).length, 2);
+  });
+});

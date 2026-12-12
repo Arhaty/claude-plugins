@@ -45,6 +45,10 @@ sites, `unsure` if you can't tell, otherwise leave it out).
   when nothing saved fits.
 - Words inside a segment are joined by `_`; a segment that doesn't apply is `global` for country, `any` for language, `xx` otherwise; dates are
   the launch month as `yyyy_mm`. Never put the source, medium or channel in the campaign name.
+- **Pick the destination.** If the convention has `pages`, set `destination` to the page the
+  description names or implies ("the trail running guide" is the page labelled that way). If
+  none fits, use a URL the user gave, or leave `destination` out so it falls back to
+  `default_destination`. Never invent a URL, and never use one off the convention's `domains`.
 - If the description implies several links (one per network, one per creative), say so and
   build each one as a batch.
 - If the description can't be matched to a channel, list the channels and ask. Don't guess.
@@ -81,7 +85,9 @@ For each link:
    GA4 doesn't list).
 4. What it started from: "Started from lnk_0007, the March Instagram story", or "Nothing
    similar saved, so this is new."
-5. Every warning, naming the field and the fix.
+5. Which page it points to, by its label from `pages` ("Points to Trail running guide"), or
+   that it uses the default destination, so the user can correct it.
+6. Every warning, naming the field and the fix.
 
 **For a paid channel with a `platform`** (`google_ads`, `meta`, `linkedin`, `microsoft_ads`),
 also give the platform's URL parameter template: the link is built once in the ad platform,

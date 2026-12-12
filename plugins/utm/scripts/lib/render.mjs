@@ -121,6 +121,19 @@ export function renderConvention(convention) {
     )
   );
 
+  if (c.pages?.length) {
+    out.push('## Pages');
+    out.push(
+      `The pages links usually point to. A link goes to ${code(c.default_destination)} unless the description names one of these.`
+    );
+    out.push(
+      table(
+        ['Page', 'URL'],
+        c.pages.map((p) => [p.label, code(p.url)])
+      )
+    );
+  }
+
   out.push('## Never tag these');
   out.push(
     'Links between your own pages, organic search, AI assistants, posts other people share and plain referrals are measured by GA4 on its own. A tag on them overwrites the real source.'

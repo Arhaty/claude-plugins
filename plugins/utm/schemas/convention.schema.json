@@ -44,6 +44,27 @@
       "type": "string",
       "pattern": "^https?://"
     },
+    "pages": {
+      "description": "The pages links usually point to: landing pages, guides, the contact page. Generate and /utm:link pick a destination from these. Each url is on one of domains.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["url", "label"],
+        "additionalProperties": false,
+        "properties": {
+          "url": {
+            "type": "string",
+            "pattern": "^https?://"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "A short human name, like Pricing or Trail running guide."
+          }
+        }
+      }
+    },
     "campaign": {
       "type": "object",
       "required": ["preset", "segments", "separator_between", "separator_within", "placeholder"],
