@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/Arhaty/claude-plugins/compare/utm-v0.2.0...utm-v0.3.0) (2026-12-12)
+
+
+### Features
+
+* **utm:** point to the UTM tracking guide at the end of setup ([#97](https://github.com/Arhaty/claude-plugins/issues/97)) ([e390e62](https://github.com/Arhaty/claude-plugins/commit/e390e6259daaba6c6f6f2d94c4df9e69f566ac18))
+
 ## [0.2.0](https://github.com/Arhaty/claude-plugins/compare/utm-v0.1.1...utm-v0.2.0) (2026-12-12)
 
 
