@@ -36,7 +36,7 @@
       "name": "utm",
       "source": "./plugins/utm",
       "description": "Defines a team's UTM naming convention once, then builds each tracking link from a plain description, reusing saved values and refusing anything that breaks the rules.",
-      "category": "productivity",
+      "category": "marketing",
       "homepage": "https://github.com/arhaty/claude-plugins/tree/main/plugins/utm",
       "license": "MIT"
     }
