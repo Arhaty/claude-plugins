@@ -1,6 +1,6 @@
 {
   "name": "utm",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Defines a team's UTM naming convention once, then builds each tracking link from a plain description, reusing saved values and refusing anything that breaks the rules.",
   "author": {
     "name": "Arhaty",
