@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/Arhaty/claude-plugins/compare/utm-v0.1.1...utm-v0.2.0) (2026-12-12)
+
+
+### Features
+
+* **utm:** pick link destinations from the convention's pages ([#96](https://github.com/Arhaty/claude-plugins/issues/96)) ([a5c910a](https://github.com/Arhaty/claude-plugins/commit/a5c910a5c57a105e64e8a5d6097451a39194927b))
+
 ## [0.1.1](https://github.com/Arhaty/claude-plugins/compare/utm-v0.1.0...utm-v0.1.1) (2026-12-12)
 
 
