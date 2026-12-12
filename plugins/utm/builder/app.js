@@ -488,15 +488,15 @@ function linksPage(main) {
       )
     );
   }
-  main.append(
-    h(
-      'p',
-      { class: 'caption subtle mode-note' },
-      state.mode === 'artifact'
-        ? 'Links are saved in this page, shared with everyone who can open it.'
-        : 'Links come from utm/links.csv. Saving here downloads an updated copy.'
-    )
-  );
+  if (state.mode === 'artifact') {
+    main.append(
+      h(
+        'p',
+        { class: 'caption subtle mode-note' },
+        'Links are saved in this page, shared with everyone who can open it.'
+      )
+    );
+  }
 
   function renderFilters() {
     filters.replaceChildren();
