@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.1](https://github.com/Arhaty/claude-plugins/compare/utm-v0.1.0...utm-v0.1.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* **utm:** drop the links.csv note from the local builder ([#95](https://github.com/Arhaty/claude-plugins/issues/95)) ([9935cd0](https://github.com/Arhaty/claude-plugins/commit/9935cd02b9ea164eda70a853d9dfef1114374e58))
+
 ## 0.1.0 (2026-12-12)
 
 
