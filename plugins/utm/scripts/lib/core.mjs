@@ -201,6 +201,81 @@ export function isOwnHost(host, domains) {
   return (domains ?? []).some((d) => host === d || host.endsWith(`.${d}`));
 }
 
+/** An http or https address on one of the team's domains, trimmed; null otherwise. */
+export function ownDestination(url, domains) {
+  if (typeof url !== 'string') return null;
+  const value = url.trim();
+  const host = hostOf(value);
+  return host && isOwnHost(host, domains) ? value : null;
+}
+
+/**
+ * Destination choices for the builder: the convention's pages by label, then destinations
+ * already used in saved links, most used first. A page's url is never listed twice.
+ */
+export function destinationOptions(convention, links = []) {
+  const pages = (convention.pages ?? []).map((p) => ({
+    value: p.url,
+    label: p.label,
+    group: 'Pages',
+    count: links.filter((l) => l.destination === p.url).length,
+  }));
+  const known = new Set(pages.map((p) => p.value));
+  const counts = new Map();
+  for (const l of links) {
+    if (l.destination && !known.has(l.destination))
+      counts.set(l.destination, (counts.get(l.destination) ?? 0) + 1);
+  }
+  const used = [...counts]
+    .sort((a, b) => b[1] - a[1])
+    .map(([value, count]) => ({ value, count, group: 'Used in saved links' }));
+  return [...pages, ...used];
+}
+
+// ---------------------------------------------------------------- Generate
+
+/**
+ * The prompt the builder's Generate sends to Claude: the convention, the last 150 active saved
+ * links and the description. Claude only maps; validate() checks every value afterwards.
+ */
+export function buildGeneratePrompt(convention, savedLinks, description) {
+  const links = savedLinks
+    .filter((l) => l.status !== 'archived')
+    .slice(-150)
+    .map(({ id, description: d, channel, source, campaign, content, term, destination }) => ({
+      id,
+      description: d,
+      channel,
+      source,
+      campaign,
+      content,
+      term,
+      destination,
+    }));
+  const shape =
+    convention.campaign.preset === 'simple'
+      ? '"campaign": string'
+      : `"segments": { ${convention.campaign.segments.map((s) => `"${s.name}": string`).join(', ')} }`;
+  return [
+    'You map a plain-language description of a marketing link to the fields of a UTM naming convention. You only map: code checks every value afterwards.',
+    'Rules:',
+    '- Start from the closest saved link and reuse its channel, campaign and content when they fit. Invent a value only when nothing saved fits.',
+    '- channel must be one of the convention channel ids. source must be one the channel allows.',
+    '- Values are lowercase with words joined by _. A campaign segment that does not apply is "global" for country, "any" for language, and "xx" otherwise. Dates are the launch month as yyyy_mm.',
+    '- Never put the source, medium or channel in the campaign name.',
+    '- If the description implies several links (one per network or per creative), fill the first and set count to how many.',
+    ...(convention.pages?.length
+      ? [
+          '- Set destination to the page in pages that the description names or implies; null if none fits.',
+        ]
+      : []),
+    `Answer with JSON only: { "channel": string, "source": string, ${shape}, "content": string, "term": string, "destination": string or null, "description": string, "based_on": saved link id or null, "count": number }`,
+    `Convention: ${JSON.stringify({ campaign: convention.campaign, channels: convention.channels, default_destination: convention.default_destination, ...(convention.pages?.length ? { pages: convention.pages } : {}) })}`,
+    `Saved links: ${JSON.stringify(links)}`,
+    `Description: ${description}`,
+  ].join('\n');
+}
+
 // ---------------------------------------------------------------- saved links
 
 /** Every value already saved, per field, from links.csv rows. */
@@ -747,6 +822,12 @@ export function lintConvention(convention, { schema, ga4 } = {}) {
       'Segment key',
       convention.campaign.segments.map((s) => s.key)
     );
+  const pageUrls = (convention.pages ?? []).map((p) => p.url);
+  for (const url of pageUrls) {
+    if (!ownDestination(url, convention.domains))
+      errors.push(`Page "${url}" is not on one of the domains (${convention.domains.join(', ')})`);
+  }
+  dup('Page', pageUrls);
   if (!hostOf(convention.default_destination))
     errors.push('default_destination is not a valid http or https address');
   else if (!isOwnHost(hostOf(convention.default_destination), convention.domains)) {

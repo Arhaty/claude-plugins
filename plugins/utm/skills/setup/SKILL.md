@@ -38,6 +38,11 @@ otherwise. Never send every question at once.
 
 1. **What you market and where.** A website, an app or both, and the main domain. Then: which
    domains are your own? Links between your own pages are never tagged, so this list matters.
+   Then, optionally: **which pages do links usually point to?** Landing pages, guides, the
+   contact page. Offer to read them from the site's `sitemap.xml` (`https://<domain>/sitemap.xml`,
+   or the sitemaps it lists) where you can fetch it: propose the pages that look like
+   destinations, each with a short label, and let the user keep, rename or drop them. Skip is
+   fine: links then go to the default destination unless a URL is given.
 2. **Channels.** Offer the common list, grouped, and let them add or remove: paid search, paid
    social, email, organic social, partners, events and QR codes, referral, affiliates,
    display, video. For each kept group, ask only what you can't infer: which networks (Meta,
@@ -68,7 +73,9 @@ otherwise. Never send every question at once.
    `dated.json`, `geo.json`, `geo_lang.json`, `multi_product.json`, `full.json`,
    `key_value.json`). Each is a complete, valid convention for an invented brand. Replace the
    brand, `domains`, `default_destination`, `approver` and the channels, sources and mediums
-   with the user's answers. Keep the `$schema` line.
+   with the user's answers. Keep the `$schema` line. Add the pages from round 1 as `pages`,
+   each `{ "url": "https://...", "label": "short name" }`, every url on one of the `domains`;
+   leave `pages` out if they skipped it.
    - Every source lists the mediums it may pair with. Every channel's medium is on the mediums
      list. Each medium names the GA4 channel it should land in.
    - Never put a source, medium or channel name into a campaign segment's values.
