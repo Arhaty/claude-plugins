@@ -80,6 +80,20 @@ describe('skill descriptions stay short', () => {
     });
   }
 
+  it('setup ends by pointing to the UTM tracking guide, once, after the example link', () => {
+    const markdown = readFileSync(join(SKILLS, 'setup', 'SKILL.md'), 'utf8');
+    const url =
+      'https://arhaty.com/guides/utm-tracking?utm_source=claude&utm_medium=referral&utm_campaign=claude_plugins&utm_content=utm_onboarding';
+    assert.equal(markdown.split(url).length - 1, 1);
+    const show = markdown.slice(
+      markdown.indexOf('## Show it working'),
+      markdown.indexOf('## Importing a sheet')
+    );
+    assert.ok(show.includes(url), 'the guide line is in Show it working');
+    assert.ok(show.indexOf(url) > show.indexOf('example link'), 'it comes after the example link');
+    assert.doesNotMatch(markdown, /utm_term=/);
+  });
+
   it('setup runs only when asked', () => {
     const markdown = readFileSync(join(SKILLS, 'setup', 'SKILL.md'), 'utf8');
     assert.match(markdown, /^disable-model-invocation: true$/m);
