@@ -76,16 +76,39 @@
   let data = null;
   let money = null;
   let moneyShort = null;
+  let price = null;
   const num = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
   const num1 = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
   const fmt = {
     money: (v) => (v === null || v === undefined ? '–' : money.format(v)),
+    /** Unit prices such as a cost per click: cents matter. */
+    price: (v) =>
+      v === null || v === undefined ? '–' : Math.abs(v) < 100 ? price.format(v) : money.format(v),
+    /** Headline tiles: compact once a figure reaches a million. */
+    tile: (v) =>
+      v === null || v === undefined
+        ? '–'
+        : Math.abs(v) >= 1e6
+          ? moneyShort.format(v)
+          : money.format(v),
     short: (v) => (v === null || v === undefined ? '–' : moneyShort.format(v)),
     count: (v) => (v === null || v === undefined ? '–' : num.format(v)),
     pct: (v) => (v === null || v === undefined ? '–' : `${num1.format(v * 100)}%`),
     ratio: (v) => (v === null || v === undefined ? '–' : `${num1.format(v)}×`),
     months: (v) => (v === null || v === undefined ? '–' : `${num1.format(v)} mo`),
   };
+  /** Calendar quarters of the period, in order: { label, idx }. A quarter the period cuts is kept, with the months it has. */
+  function quarters(months) {
+    const out = [];
+    months.forEach((m, i) => {
+      const [y, mm] = m.split('-').map(Number);
+      const label = `Q${Math.ceil(mm / 3)} ${String(y).slice(2)}`;
+      if (out.at(-1)?.label === label) out.at(-1).idx.push(i);
+      else out.push({ label, idx: [i] });
+    });
+    return out;
+  }
+
   const monthName = (m, long = false) => {
     const [y, mm] = m.split('-').map(Number);
     return new Date(y, mm - 1, 1).toLocaleDateString(undefined, {
@@ -123,6 +146,12 @@
       style: 'currency',
       currency,
       maximumFractionDigits: 0,
+    });
+    price = new Intl.NumberFormat(undefined, {
+      style: 'currency',
+      currency,
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
     });
     moneyShort = new Intl.NumberFormat(undefined, {
       style: 'currency',
@@ -338,16 +367,142 @@
     },
   };
 
+  /**
+   * One channel's rows for the Channels table, added to METRICS under ch.<id>.*: driver inputs,
+   * the funnel and its rates, cost by category, then CAC, LTV, ROI and payback.
+   */
+  function channelMetrics(c) {
+    const pre = `ch.${c.id}`;
+    const steps = M.s.funnel.steps;
+    const paidId = `${pre}.step.${steps.at(-1).id}`;
+    const step = (r, sid, i) => r.channels[c.id].steps[state.basis][sid]?.[i] ?? null;
+    const u = (r, i) => r.units.byChannel[c.id][state.basis][i] ?? {};
+    const out = {};
+    const ids = { inputs: [], funnel: [], costs: [], units: [] };
+    for (const key of DRIVERS[c.driver].inputs) {
+      const id = `${pre}.in.${key}`;
+      const f = RATE_LIKE.test(key)
+        ? 'pct'
+        : key === 'budget'
+          ? 'money'
+          : MONEY_LIKE.test(key)
+            ? 'price'
+            : 'count';
+      out[id] = {
+        label: `${INPUT_LABEL[key] ?? key}${initiativesOn(`channels.${c.id}.inputs.${key}`).length ? ' ◆' : ''}`,
+        kind: key === 'budget' || key === 'sessions' ? 'flow' : 'mean',
+        f,
+        lowerBetter: MONEY_LIKE.test(key),
+        get: (r, i) => r.channels[c.id].inputs[key]?.[i] ?? null,
+      };
+      ids.inputs.push(id);
+    }
+    steps.forEach((st, j) => {
+      const id = `${pre}.step.${st.id}`;
+      out[id] = {
+        label: st.label,
+        kind: 'flow',
+        f: 'count',
+        strong: j === steps.length - 1,
+        get: (r, i) => step(r, st.id, i),
+      };
+      ids.funnel.push(id);
+      if (j) {
+        const prev = `${pre}.step.${steps[j - 1].id}`;
+        const rid = `${pre}.rate.${st.id}`;
+        out[rid] = {
+          label: `${steps[j - 1].label} to ${st.label.toLowerCase()}${initiativesOn(`channels.${c.id}.rates.${st.id}`).length ? ' ◆' : ''}`,
+          kind: 'derived',
+          f: 'pct',
+          sub: true,
+          get: (r, i) => ratio(step(r, st.id, i), step(r, steps[j - 1].id, i)),
+          total: (t) => ratio(t[id], t[prev]),
+        };
+        ids.funnel.push(rid);
+      }
+    });
+    out[`${pre}.new_mrr`] = {
+      label: 'New MRR',
+      kind: 'flow',
+      f: 'money',
+      get: (r, i) => {
+        const p = step(r, steps.at(-1).id, i);
+        const arpu = ratio(r.global.newMrr[i], newPaid(r, i));
+        return p === null || arpu === null ? null : p * arpu;
+      },
+    };
+    ids.funnel.push(`${pre}.new_mrr`);
+    for (const cat of CATEGORIES) {
+      const id = `${pre}.cost.${cat}`;
+      out[id] = {
+        label: CATEGORY_LABEL[cat],
+        kind: 'flow',
+        f: 'money',
+        lowerBetter: true,
+        get: (r, i) => r.costs.byChannel[c.id][cat]?.[i] ?? 0,
+      };
+      ids.costs.push(id);
+    }
+    out[`${pre}.cost`] = {
+      label: 'Fully loaded cost',
+      kind: 'flow',
+      f: 'money',
+      strong: true,
+      lowerBetter: true,
+      get: (r, i) => channelCost(r.costs, c.id, i),
+    };
+    ids.costs.push(`${pre}.cost`);
+    out[`${pre}.cac`] = {
+      label: 'CAC',
+      kind: 'derived',
+      f: 'money',
+      lowerBetter: true,
+      get: (r, i) => ratio(channelCost(r.costs, c.id, i), step(r, steps.at(-1).id, i)),
+      total: (t) => ratio(t[`${pre}.cost`], t[paidId]),
+    };
+    out[`${pre}.ltv`] = {
+      label: 'LTV',
+      kind: 'stock',
+      f: 'money',
+      get: (r, i) => u(r, i).ltv ?? null,
+    };
+    out[`${pre}.roi`] = {
+      label: 'ROI',
+      kind: 'derived',
+      f: 'pct',
+      get: (r, i) => {
+        const cost = channelCost(r.costs, c.id, i);
+        const p = step(r, steps.at(-1).id, i);
+        const ltv = u(r, i).ltv;
+        return p === null || ltv == null ? null : ratio(p * ltv - cost, cost);
+      },
+      total: (t) =>
+        t[paidId] === null || t[`${pre}.ltv`] === null
+          ? null
+          : ratio(t[paidId] * t[`${pre}.ltv`] - t[`${pre}.cost`], t[`${pre}.cost`]),
+    };
+    out[`${pre}.payback`] = {
+      label: 'Payback',
+      kind: 'stock',
+      f: 'months',
+      lowerBetter: true,
+      get: (r, i) => u(r, i).payback ?? null,
+    };
+    ids.units.push(`${pre}.cac`, `${pre}.ltv`, `${pre}.roi`, `${pre}.payback`);
+    Object.assign(METRICS, out);
+    return ids;
+  }
+
   /** A metric's value in month i of a view side, or null where the side doesn't show it. */
   function cell(side, id, i) {
     if (!side || !side.mask[i]) return null;
     return METRICS[id].get(side.result, i);
   }
 
-  /** A metric's total over the scope months for a view side. */
-  function total(side, id) {
+  /** A metric's total over some months (the scope by default) for a view side. */
+  function total(side, id, months = M.scope) {
     if (!side) return null;
-    const idx = M.scope.filter((i) => side.mask[i]);
+    const idx = months.filter((i) => M.scope.includes(i) && side.mask[i]);
     if (!idx.length) return null;
     const totals = (key) => {
       const m = METRICS[key];
@@ -355,6 +510,7 @@
       if (m.kind === 'flow') return values.includes(null) ? null : sumOf(values);
       if (m.kind === 'first') return values[0];
       if (m.kind === 'stock') return values.at(-1);
+      if (m.kind === 'mean') return values.includes(null) ? null : sumOf(values) / values.length;
       return null;
     };
     const m = METRICS[id];
@@ -411,7 +567,8 @@
   });
   /** Draw an SVG chart now and again whenever it resizes. */
   function mount(svg, draw) {
-    charts.set(svg, () => draw(svg, svg.clientWidth, svg.clientHeight));
+    // A chart on a hidden tab has no size yet: it draws once the tab shows and the observer fires.
+    charts.set(svg, () => svg.clientWidth > 0 && draw(svg, svg.clientWidth, svg.clientHeight));
     chartObserver.observe(svg);
     charts.get(svg)();
   }
@@ -601,7 +758,8 @@
       .map((id) => {
         const a = total(M.pair.A, id);
         const b = total(M.pair.B, id);
-        return `<div class="kpi"><span>${esc(METRICS[id].label)}</span><b>${esc((fmt[METRICS[id].f] ?? fmt.money)(a))}</b>${delta(a, b, id)}</div>`;
+        const f = METRICS[id].f === 'money' ? fmt.tile : (fmt[METRICS[id].f] ?? fmt.money);
+        return `<div class="kpi"><span>${esc(METRICS[id].label)}</span><b>${esc(f(a))}</b>${delta(a, b, id)}</div>`;
       })
       .join('');
     const scopeNote =
@@ -687,6 +845,7 @@
           }
         </figure>
       </div>`;
+    el.insertAdjacentHTML('beforeend', channelCards());
     lineChart($('ch-mrr'), { series: lines });
     stackChart($('ch-spend'), { stacks });
   }
@@ -712,38 +871,67 @@
     'paid_end',
   ]);
 
-  function renderPlan() {
-    const el = $('plan');
+  /**
+   * A table of metrics by period: every month, then one column per quarter, then the total.
+   * In a comparison each period splits into the two sides and the variance. sections is a list
+   * of [title, metric ids].
+   */
+  function periodTable(sections) {
     const { A, B } = M.pair;
-    const head = M.months
-      .map(
-        (m, i) =>
-          `<th class="${M.forecast.closed[i] ? 'closed' : 'open'}">${esc(monthName(m))}${M.forecast.closed[i] ? ' ●' : ''}</th>`
-      )
+    const qs = quarters(M.months);
+    const periods = [
+      ...M.months.map((m, i) => ({
+        label: `${monthName(m)}${M.forecast.closed[i] ? ' ●' : ''}`,
+        cls: M.forecast.closed[i] ? 'closed' : 'open',
+        get: (side, id) => cell(side, id, i),
+      })),
+      ...qs.map((q, k) => ({
+        label: q.label,
+        cls: `shade${k === 0 ? ' edge' : ''}`,
+        get: (side, id) => total(side, id, q.idx),
+      })),
+      { label: 'Total', cls: 'shade edge sum', get: (side, id) => total(side, id) },
+    ];
+    const span = B ? 3 : 1;
+    const shadeOf = (p) => (p.cls.includes('shade') ? 'shade' : '');
+    const head = B
+      ? `<tr><th rowspan="2">${esc(M.s.currency)}</th>${periods.map((p) => `<th colspan="3" class="group ${p.cls}">${esc(p.label)}</th>`).join('')}</tr>
+         <tr>${periods.map((p) => `<th class="sub ${p.cls}">${esc(M.pair.a)}</th><th class="sub ${shadeOf(p)}">${esc(M.pair.b)}</th><th class="sub ${shadeOf(p)}">Δ</th>`).join('')}</tr>`
+      : `<tr><th>${esc(M.s.currency)}</th>${periods.map((p) => `<th class="${p.cls}">${esc(p.label)}</th>`).join('')}</tr>`;
+    const body = sections
+      .map(([title, ids, cls = 'section']) => {
+        const rows = ids
+          .map((id) => {
+            const m = METRICS[id];
+            const f = fmt[m.f] ?? fmt.money;
+            const cells = periods
+              .map((p) => {
+                const a = p.get(A, id);
+                const strong = p.cls.includes('sum') ? (t) => `<b>${t}</b>` : (t) => t;
+                if (!B) return `<td class="${p.cls}">${strong(esc(f(a)))}</td>`;
+                const b = p.get(B, id);
+                return `<td class="${p.cls}">${strong(esc(f(a)))}</td><td class="side-b ${shadeOf(p)}">${esc(f(b))}</td><td class="${shadeOf(p)}">${delta(a, b, id, true)}</td>`;
+              })
+              .join('');
+            return `<tr class="${TOTAL_ROWS.has(id) || m.strong ? 'total' : ''}${m.sub ? ' subrow' : ''}"><td>${esc(m.label)}</td>${cells}</tr>`;
+          })
+          .join('');
+        return `${title ? `<tr class="${cls}"><td colspan="${periods.length * span + 1}"><span class="pin">${title}</span></td></tr>` : ''}${rows}`;
+      })
       .join('');
-    const body = PLAN.map(([title, ids]) => {
-      const rows = ids
-        .map((id) => {
-          const m = METRICS[id];
-          const f = fmt[m.f] ?? fmt.money;
-          const cells = M.months
-            .map((_, i) => {
-              const a = cell(A, id, i);
-              const b = cell(B, id, i);
-              return `<td>${esc(f(a))}${B ? `<small>${delta(a, b, id, true)}</small>` : ''}</td>`;
-            })
-            .join('');
-          const ta = total(A, id);
-          const tb = total(B, id);
-          return `<tr class="${TOTAL_ROWS.has(id) ? 'total' : ''}"><td>${esc(m.label)}</td>${cells}<td><b>${esc(f(ta))}</b>${B ? `<small>${delta(ta, tb, id, true)}</small>` : ''}</td></tr>`;
-        })
-        .join('');
-      return `<tr class="section"><td colspan="${M.months.length + 2}">${esc(title)}</td></tr>${rows}`;
-    }).join('');
-    el.innerHTML = `
-      <div class="lede"><h2>Business plan</h2>
-      <p class="muted">${esc(M.pair.a)}${B ? `, with the variance against ${esc(M.pair.b)} under each figure` : ''}. ● marks a closed month. ${esc(M.scope.length === M.months.length ? 'The last column covers the full period.' : `The last column covers the ${M.scope.length} closed months.`)}</p></div>
-      <div class="scroll"><table><thead><tr><th>${esc(M.s.currency)}</th>${head}<th>Total</th></tr></thead><tbody>${body}</tbody></table></div>
+    const partial = qs.filter((q) => q.idx.length < 3).map((q) => q.label);
+    const note = `${esc(M.pair.a)}${B ? ` against ${esc(M.pair.b)}, with the variance beside each pair` : ''}. ● marks a closed month. Quarters and the total add up flows, average rates and take stocks at their last month${partial.length ? `; ${esc(partial.join(' and '))} ${partial.length > 1 ? 'are' : 'is'} cut by the period` : ''}. ${esc(M.scope.length === M.months.length ? 'The total covers the full period.' : `Quarters and the total cover the ${M.scope.length} closed months only.`)}`;
+    return {
+      note,
+      html: `<div class="scroll"><table class="${B ? 'split' : ''}"><thead>${head}</thead><tbody>${body}</tbody></table></div>`,
+    };
+  }
+
+  function renderPlan() {
+    const t = periodTable(PLAN.map(([title, ids]) => [esc(title), ids]));
+    $('plan').innerHTML = `
+      <div class="lede"><h2>Business plan</h2><p class="muted">${t.note}</p></div>
+      ${t.html}
       <p class="note" style="margin-top:12px">${esc(blendedNote())}</p>`;
   }
 
@@ -760,8 +948,8 @@
   const chipFor = (x) =>
     `<a class="chip" href="#initiatives" data-goto="${esc(x.id)}">${esc(x.name)}${isIncluded(x) ? '' : ' (not included)'}</a>`;
 
-  function renderChannels() {
-    const el = $('channels');
+  /** One card per channel: headline figures, the funnel from driver to paid, cost by category. */
+  function channelCards() {
     const { A, B } = M.pair;
     const steps = M.s.funnel.steps;
     const overlapPaths = new Set(M.forecast.initiatives.overlaps.map((o) => o.driver));
@@ -861,10 +1049,42 @@
         </article>`;
       })
       .join('');
-    el.innerHTML = `
-      <div class="lede"><h2>Channels</h2>
-      <p class="muted">${esc(M.pair.a)}${M.pair.B ? `; the dashed outline is ${esc(M.pair.b)}` : ''}. ${esc(M.scope.length === M.months.length ? 'Totals over the full period.' : `Totals over the ${M.scope.length} closed months.`)} ${esc(blendedNote())}</p></div>
+    return `
+      <div class="lede" style="margin-top:48px"><h2>Channels</h2>
+      <p class="muted">${esc(M.pair.a)}${M.pair.B ? `; the dashed outline is ${esc(M.pair.b)}` : ''}. ${esc(M.scope.length === M.months.length ? 'Totals over the full period.' : `Totals over the ${M.scope.length} closed months.`)} Month by month detail is in the Channels tab.</p></div>
       <div class="cards">${cards}</div>`;
+  }
+
+  function renderChannels() {
+    const { A, B } = M.pair;
+    const sides = [A, B].filter(Boolean);
+    const used = (id) =>
+      sides.some((side) =>
+        M.months.some((_, i) => side.mask[i] && (METRICS[id].get(side.result, i) ?? 0) !== 0)
+      );
+    const sections = [];
+    for (const c of M.s.channels) {
+      const ids = channelMetrics(c);
+      sections.push([
+        `${esc(c.name)} <span class="muted">${esc(DRIVER_LABEL[c.driver])} driver</span>`,
+        [],
+        'section channel',
+      ]);
+      sections.push(['Driver', ids.inputs, 'subsection']);
+      sections.push(['Funnel', ids.funnel, 'subsection']);
+      sections.push([
+        'Cost',
+        ids.costs.filter((id) => id.endsWith('.cost') || used(id)),
+        'subsection',
+      ]);
+      sections.push(['Return', ids.units, 'subsection']);
+    }
+    const t = periodTable(sections);
+    $('channels').innerHTML = `
+      <div class="lede"><h2>Channels</h2>
+      <p class="muted">Each channel from its driver to paid users, what it cost and what it returns, by ${esc(state.basis === 'registration' ? 'registration month' : 'action month')}. ${t.note} ◆ marks a driver an initiative moves.</p></div>
+      ${t.html}
+      <p class="note" style="margin-top:12px">${esc(blendedNote())}</p>`;
   }
 
   // ---------------------------------------------------------------- initiatives
@@ -1701,6 +1921,12 @@
       for (const el of els) el.textContent = 'Someone';
     }
   }
+
+  // The signature: a build-time constant, never data.
+  $('arhaty-logo').innerHTML = LOGO_SVG;
+  $('arhaty-logo').querySelector('svg')?.setAttribute('aria-hidden', 'true');
+  $('arhaty-logo').href = ARHATY_URL;
+  $('arhaty-link').href = ARHATY_URL;
 
   async function start(saved) {
     if (saved?.state) Object.assign(state, saved.state);

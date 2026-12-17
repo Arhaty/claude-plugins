@@ -1,30 +1,40 @@
 :root {
-  color-scheme: light dark;
-  --bg: light-dark(#ffffff, #120d0b);
-  --plane: light-dark(#f6f4f3, #1c1513);
-  --ink: light-dark(#111111, #f3ece8);
-  --muted: light-dark(#5f5f5f, #a59d99);
-  --line: light-dark(#e4e1df, #332925);
-  --axis: light-dark(#bdbab8, #4d423d);
-  --accent: #ff4a1c;
-  --accent-ink: light-dark(#c42e08, #ff7a55);
-  --budget: light-dark(#7d7d7d, #9a928e);
-  --good: light-dark(#006c10, #53c556);
-  --bad: light-dark(#b8282a, #f07071);
-  --s1: light-dark(#257de0, #338ced);
-  --s2: light-dark(#f47230, #e76624);
-  --s3: light-dark(#00b894, #00a888);
-  --s4: light-dark(#f2a600, #d28e05);
-  --s5: light-dark(#ee7fac, #e24d8b);
-  --s6: light-dark(#008a17, #0aac23);
-  --s7: light-dark(#6a4ce2, #9887ef);
-  --s8: light-dark(#ec4647, #eb6263);
-}
-:root[data-theme='light'] {
+  /* Arhaty design tokens. One light theme, by decision: no dark mode. */
   color-scheme: light;
-}
-:root[data-theme='dark'] {
-  color-scheme: dark;
+  --paper: #faf8f3;
+  --surface: #f1eee6;
+  --ink: #1c1b19;
+  --ink-muted: #57534c;
+  --ink-subtle: #6e6a62;
+  --line: #e4e0d6;
+  --line-strong: #76716a;
+  --tag: #ebe7dd;
+  --accent: #8f5a00;
+  --accent-strong: #6a4300;
+  --accent-wash: #f6eedd;
+  --on-accent: #ffffff;
+  --info: #2e5c9e;
+  --error: #c42b1c;
+  --error-wash: #fdecea;
+  /* Aliases the dashboard's rules use. */
+  --bg: var(--paper);
+  --plane: var(--surface);
+  --muted: var(--ink-muted);
+  --axis: var(--line-strong);
+  --accent-ink: var(--accent);
+  --budget: var(--ink);
+  /* Variance: diverging ochre to denim, never red to green. The sign carries it too. */
+  --good: var(--info);
+  --bad: var(--accent-strong);
+  /* Categorical slots, in this fixed order, never cycled. Slot 8 is the Other gray. */
+  --s1: #9a6400;
+  --s2: #2e5c9e;
+  --s3: #0b7d5f;
+  --s4: #8455d1;
+  --s5: #b2416f;
+  --s6: #4d7a17;
+  --s7: #0b73a8;
+  --s8: #76716a;
 }
 [hidden] {
   display: none !important;
@@ -41,28 +51,55 @@ body {
   background: var(--bg);
   color: var(--ink);
   font:
-    16px/1.5 system-ui,
+    400 16px/24px Inter,
+    ui-sans-serif,
+    system-ui,
     -apple-system,
     'Segoe UI',
     sans-serif;
+  font-feature-settings: 'cv11';
+  font-variant-numeric: tabular-nums;
   overflow-x: clip;
 }
 h1,
 h2,
 h3 {
-  line-height: 1.05;
   margin: 0;
-  font-weight: 800;
+  font-weight: 500;
 }
 h1 {
-  font-size: clamp(28px, 4vw, 40px);
+  font-size: 30px;
+  line-height: 36px;
+  letter-spacing: -0.02em;
 }
 h2 {
-  font-size: clamp(24px, 3.4vw, 36px);
+  font-size: 22px;
+  line-height: 28px;
+  letter-spacing: -0.01em;
   max-width: 28ch;
 }
 h3 {
-  font-size: 20px;
+  font-size: 18px;
+  line-height: 24px;
+}
+@media (min-width: 768px) {
+  h1 {
+    font-size: 44px;
+    line-height: 50px;
+    letter-spacing: -0.025em;
+  }
+  h2 {
+    font-size: 28px;
+    line-height: 34px;
+    letter-spacing: -0.015em;
+  }
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+a:hover {
+  color: var(--accent-strong);
 }
 p {
   margin: 0;
@@ -117,7 +154,7 @@ button {
   color: var(--ink);
   background: var(--bg);
   border: 1px solid var(--axis);
-  border-radius: 6px;
+  border-radius: 2px;
   min-height: 44px;
   padding: 6px 10px;
 }
@@ -129,12 +166,61 @@ textarea {
 }
 button {
   cursor: pointer;
-  font-weight: 600;
+  font-weight: 500;
+}
+button:hover:not(:disabled) {
+  border-color: var(--ink);
+  background: var(--surface);
 }
 button.primary {
-  background: var(--ink);
-  color: var(--bg);
-  border-color: var(--ink);
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
+}
+button.primary:hover:not(:disabled) {
+  background: var(--accent-strong);
+  border-color: var(--accent-strong);
+}
+/* One chevron for every select, drawn the Arhaty way (1.5px, round caps), with room to breathe. */
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 40px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%231c1b19' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 16px 16px;
+  text-overflow: ellipsis;
+}
+select::-ms-expand {
+  display: none;
+}
+/* Made by Arhaty: the mark and a link, at the foot of every view. */
+.signature {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 64px;
+  padding-top: 16px;
+  padding-bottom: 32px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--ink-subtle);
+}
+.signature a {
+  color: var(--ink-subtle);
+  text-decoration: none;
+}
+.signature a:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+.signature svg {
+  display: block;
+  width: 88px;
+  height: auto;
 }
 button:disabled {
   opacity: 0.5;
@@ -159,7 +245,7 @@ button:disabled {
   padding: 12px 14px;
   color: var(--muted);
   text-decoration: none;
-  font-weight: 600;
+  font-weight: 500;
   border-bottom: 3px solid transparent;
 }
 .tabs a[aria-current='page'] {
@@ -192,7 +278,7 @@ button:disabled {
 }
 .kpi b {
   font-size: clamp(22px, 2.6vw, 30px);
-  font-weight: 800;
+  font-weight: 500;
   line-height: 1.1;
 }
 .kpi span {
@@ -201,7 +287,7 @@ button:disabled {
 }
 .delta {
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
 }
 .delta.up {
   color: var(--good);
@@ -221,7 +307,7 @@ figure {
   gap: 8px;
 }
 figcaption {
-  font-weight: 700;
+  font-weight: 500;
 }
 .chart {
   width: 100%;
@@ -233,7 +319,7 @@ figcaption {
   height: clamp(280px, 40vh, 420px);
 }
 .chart text {
-  font-size: 12px;
+  font-size: 13px;
   fill: var(--muted);
   font-variant-numeric: tabular-nums;
 }
@@ -262,7 +348,7 @@ figcaption {
   background: var(--ink);
   color: var(--bg);
   padding: 8px 10px;
-  border-radius: 6px;
+  border-radius: 2px;
   font-size: 13px;
   line-height: 1.4;
   max-width: 260px;
@@ -302,21 +388,80 @@ table.plain td:last-child {
 }
 thead th {
   color: var(--muted);
-  font-weight: 600;
+  font-weight: 500;
   font-size: 13px;
 }
 tr.section td {
-  font-weight: 800;
+  font-weight: 500;
   padding-top: 18px;
   border-bottom-color: var(--ink);
 }
+/* A section title spans the whole row; its text stays in view while the table scrolls. */
+tr.section td,
+tr.subsection td {
+  position: static;
+}
+tr.section .pin,
+tr.subsection .pin {
+  position: sticky;
+  left: 10px;
+}
+tr.channel td {
+  font-size: 16px;
+  padding-top: 32px;
+}
+tr.channel td .muted {
+  font-size: 13px;
+  font-weight: 400;
+  margin-left: 8px;
+}
+tr.subsection td {
+  color: var(--ink-subtle);
+  font-size: 13px;
+  font-weight: 500;
+  padding-top: 12px;
+}
+tr.subrow td:first-child {
+  padding-left: 22px;
+  color: var(--ink-muted);
+}
 tr.total td {
-  font-weight: 700;
+  font-weight: 500;
+}
+/* Quarters and the total sit apart from the months; in a comparison each period is a group of three. */
+th.shade,
+td.shade {
+  background: var(--surface);
+}
+th.edge,
+td.edge,
+table.split th.group {
+  border-left: 1px solid var(--line-strong);
+}
+table.split th.group {
+  text-align: center;
+}
+table.split thead tr + tr th {
+  position: static;
+  text-align: right;
+  font-size: 13px;
+  font-weight: 400;
+}
+table.split thead tr + tr th:nth-child(3n + 1):not(.edge),
+table.split tbody td:nth-child(3n + 2):not(.edge) {
+  border-left: 1px solid var(--line);
+}
+table.split td.side-b {
+  color: var(--ink-muted);
+}
+table.split th:last-child,
+table.split td:last-child {
+  position: static;
 }
 td small {
   display: block;
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 500;
 }
 .closed {
   color: var(--ink);
@@ -344,7 +489,7 @@ td small {
   display: inline-block;
   width: 12px;
   height: 12px;
-  border-radius: 3px;
+  border-radius: 2px;
   margin-right: 8px;
 }
 .flow {
@@ -362,12 +507,12 @@ td small {
   position: relative;
   height: 28px;
   background: var(--plane);
-  border-radius: 4px;
+  border-radius: 2px;
 }
 .flow .fill {
   position: absolute;
   inset: 0 auto 0 0;
-  border-radius: 4px;
+  border-radius: 2px;
   min-width: 3px;
 }
 .flow .fill.ghost {
@@ -380,13 +525,13 @@ td small {
   top: 50%;
   transform: translateY(-50%);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   white-space: nowrap;
 }
 .chip {
   display: inline-block;
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 500;
   padding: 1px 8px;
   border-radius: 99px;
   background: var(--plane);
@@ -395,7 +540,7 @@ td small {
   margin: 2px 4px 0 0;
 }
 .chip.warn {
-  background: light-dark(#fff0e0, #3a2614);
+  background: var(--accent-wash);
 }
 .stack-bar {
   display: flex;
@@ -403,7 +548,7 @@ td small {
   gap: 2px;
 }
 .stack-bar span {
-  border-radius: 3px;
+  border-radius: 2px;
   min-width: 2px;
 }
 .timeline {
@@ -421,13 +566,13 @@ td small {
   position: relative;
   height: 22px;
   background: var(--plane);
-  border-radius: 4px;
+  border-radius: 2px;
 }
 .timeline .span {
   position: absolute;
   top: 3px;
   bottom: 3px;
-  border-radius: 3px;
+  border-radius: 2px;
   background: var(--accent);
 }
 .timeline .span.medium {
@@ -441,13 +586,13 @@ td small {
   border: 2px dashed var(--budget);
 }
 .timeline .group {
-  font-weight: 800;
+  font-weight: 500;
   margin-top: 10px;
 }
 .months {
   display: grid;
   grid-template-columns: repeat(var(--n), 1fr);
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
 }
 .edit td {
@@ -513,7 +658,7 @@ td small {
 .empty {
   padding: 32px;
   background: var(--plane);
-  border-radius: 8px;
+  border-radius: 2px;
 }
 @media (max-width: 600px) {
   table {
@@ -534,8 +679,8 @@ td small {
 .message {
   margin: 8px max(4vw, 16px) 0;
   padding: 10px 14px;
-  border-radius: 6px;
-  background: light-dark(#fff0e0, #3a2614);
+  border-radius: 2px;
+  background: var(--accent-wash);
   font-size: 15px;
 }
 .screen {

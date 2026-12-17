@@ -18,6 +18,10 @@ const PLUGIN = fileURLToPath(new URL('../', import.meta.url));
 const read = (...p) => readFileSync(join(PLUGIN, ...p), 'utf8');
 export const OUT = join(PLUGIN, 'assets', 'dashboard.html');
 
+/** Where "Made by Arhaty" links, tagged so the visit is counted as coming from the plugin. */
+export const ARHATY_URL =
+  'https://arhaty.com/claude-plugins/budget?utm_source=claude&utm_medium=referral&utm_campaign=claude_plugins&utm_content=budget_dashboard';
+
 /** JSON safe inside a <script>: no '</' can close it. */
 const json = (value) => JSON.stringify(value).replace(/</g, '\\u003c');
 
@@ -33,12 +37,25 @@ export function assemble() {
     if (/<\/script/i.test(text)) throw new Error(`${name} contains </script`);
   }
   const sample = JSON.parse(read('dashboard', 'sample.json'));
-  const script = [engine, `const SAMPLE = ${json(sample)};`, store, app].join('\n');
+  const logo = read('assets', 'arhaty-logo.svg').trim();
+  const script = [
+    engine,
+    `const SAMPLE = ${json(sample)};`,
+    `const ARHATY_URL = ${json(ARHATY_URL)};`,
+    `const LOGO_SVG = ${json(logo)};`,
+    store,
+    app,
+  ].join('\n');
+  const font = readFileSync(
+    join(PLUGIN, 'assets', 'fonts', 'inter-latin-wght-normal.woff2')
+  ).toString('base64');
+  const fontFace = `@font-face { font-family: Inter; font-style: normal; font-weight: 100 900; font-display: swap; src: url(data:font/woff2;base64,${font}) format('woff2'); }`;
   const swap = (text, marker, value) => {
     if (!text.includes(marker)) throw new Error(`page.html has no ${marker}`);
     return text.replace(marker, () => value);
   };
   let page = read('dashboard', 'page.html');
+  page = swap(page, '/*{{FONT}}*/', fontFace);
   page = swap(page, '/*{{STYLE}}*/', read('dashboard', 'style.css'));
   page = swap(page, '/*{{SCRIPT}}*/', script);
   return page;

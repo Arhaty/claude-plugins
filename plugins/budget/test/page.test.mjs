@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 
-import { assemble } from '../scripts/build.mjs';
+import { ARHATY_URL, assemble } from '../scripts/build.mjs';
 import {
   lintAssumptions,
   lintDocument,
@@ -48,6 +48,24 @@ describe('dashboard.html', () => {
   it('has a title and a search description', () => {
     assert.match(html, /<title>Budget<\/title>/);
     assert.match(html, /<meta\s+name="claude:search"/);
+  });
+
+  it('follows the Arhaty look: one light theme, Inter inlined, the ochre accent', () => {
+    assert.doesNotMatch(html, /light-dark\(|prefers-color-scheme|data-theme/);
+    assert.match(html, /color-scheme: light;/);
+    assert.match(html, /@font-face \{ font-family: Inter;[^}]*url\(data:font\/woff2;base64,/);
+    assert.match(html, /--accent: #8f5a00;/);
+  });
+
+  it('signs the page "Made by Arhaty", linking with the plugin’s campaign tags', () => {
+    assert.match(html, /Made by Arhaty/);
+    assert.ok(script.includes(JSON.stringify(ARHATY_URL)));
+    assert.match(
+      ARHATY_URL,
+      /^https:\/\/arhaty\.com\/.*utm_source=claude&utm_medium=referral&utm_campaign=claude_plugins/
+    );
+    const logo = readFileSync(join(PLUGIN, 'assets', 'arhaty-logo.svg'), 'utf8').trim();
+    assert.ok(script.includes(JSON.stringify(logo).replace(/</g, '\\u003c')));
   });
 
   it('routes on no hash claude.ai reserves', () => {
