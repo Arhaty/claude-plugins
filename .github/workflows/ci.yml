@@ -21,8 +21,14 @@ jobs:
       fail-fast: false
       matrix:
         # Windows is not in the matrix: see "Limitations" in the README.
-        os: [ubuntu-latest, macos-latest]
+        # Every supported Node on Linux; macOS once, for what the OS can break (paths, shell,
+        # file system). The plugins use Node built-ins only, so Node versions differ the same
+        # way on both. Each extra macOS job could wait minutes for a runner.
+        os: [ubuntu-latest]
         node: [20, 22, 24]
+        include:
+          - os: macos-latest
+            node: 22
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
