@@ -354,8 +354,8 @@ connector is hardcoded. Setup builds a **mapping**, one entry per metric:
 
 Asks in short rounds, one at a time, with `AskUserQuestion` where available:
 
-1. Check requirements: artifact publishing and connectors available. Stop with a plain message
-   if not.
+1. Check requirements: artifact publishing available, or stop with a plain message. Without
+   connectors setup goes on, with every actual from CSV or hand entry, and says so.
 2. Business model and product: subscription, web, app or both. Currency.
 3. Period: start and end month.
 4. Funnel steps and the event names for each.
@@ -394,7 +394,9 @@ plugins/budget/
   skills/setup/SKILL.md
   skills/initiative/SKILL.md
   schemas/model.schema.json       structure, mapping, version, initiative
-  scripts/budget.mjs              CLI: validate a model, run the engine, build the page
+  skills/setup/reference.md       the working model's format, for the setup skill
+  scripts/budget.mjs              CLI: validate, summarise, seed, capabilities, connector and
+                                  initiative checks
   scripts/lib/engine.mjs          all model maths (section 4 and 5)
   scripts/lib/schema.mjs          validation with node built-ins only
   scripts/build.mjs               inlines engine.mjs into the page
