@@ -193,6 +193,8 @@ export function summary(model) {
     new_paid: round(newPaid),
     marketing_spend: round(spend),
     blended_cac: newPaid ? round(spend / newPaid) : null,
+    // As the dashboard's Overview: the last month's LTV over the period's blended CAC.
+    ltv_cac: ltvCac(r.units.blended.action.at(-1)?.ltv, newPaid ? spend / newPaid : null),
     channels: Object.fromEntries(
       structure.channels.map((c) => [
         c.id,
@@ -200,6 +202,11 @@ export function summary(model) {
       ])
     ),
   };
+}
+
+function ltvCac(ltv, cac) {
+  if (ltv === null || ltv === undefined || !cac) return null;
+  return Math.round((ltv / cac) * 100) / 100;
 }
 
 /** The documents a setup writes, by database path. */

@@ -193,6 +193,58 @@ describe('which months a refresh pulls', () => {
 });
 
 describe('pulling a month', () => {
+  it('asks a connector that cannot answer only once in a run, and keeps the rest', async () => {
+    const calls = [];
+    const call = async (server, tool) => {
+      calls.push(`${server} ${tool}`);
+      if (server === 'Billing')
+        throw Object.assign(new Error('not connected'), { code: 'server_not_connected' });
+      return { payload: { rows: [{ cost: 5 }] } };
+    };
+    const entries = [
+      entry({ metric: 'global.mrr_end', server: 'Billing', tool: 'mrr', path: 'mrr' }),
+      entry({ metric: 'global.new_paid', server: 'Billing', tool: 'subs', path: 'n' }),
+      entry(),
+    ];
+    const blocked = new Map();
+    const first = await pullMonth(call, entries, '2027-01', {
+      sleep: noWait,
+      parallel: 1,
+      blocked,
+    });
+    const second = await pullMonth(call, entries, '2027-02', {
+      sleep: noWait,
+      parallel: 1,
+      blocked,
+    });
+    assert.deepEqual(calls, ['Billing mrr', 'Ads report', 'Ads report']);
+    for (const out of [first, second]) {
+      assert.deepEqual(
+        out.errors.map((e) => [e.metric, e.code]),
+        [
+          ['global.mrr_end', 'server_not_connected'],
+          ['global.new_paid', 'server_not_connected'],
+        ]
+      );
+      assert.equal(out.values.length, 1);
+    }
+  });
+
+  it('keeps calling a connector after a failure that is the tool’s own', async () => {
+    let n = 0;
+    const call = async () => {
+      n++;
+      throw Object.assign(new Error('bad input'), { code: 'tool_error' });
+    };
+    const blocked = new Map();
+    await pullMonth(call, [entry(), entry({ metric: 'channels.search.steps.visit' })], '2027-01', {
+      sleep: noWait,
+      blocked,
+    });
+    assert.equal(n, 2);
+    assert.equal(blocked.size, 0);
+  });
+
   it('calls each entry with the month filled in and aggregates the result', async () => {
     const calls = [];
     const call = async (server, tool, input) => {

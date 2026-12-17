@@ -45,7 +45,8 @@ database document comes from it: never write a database document by hand.
    confirm which one. Then go to "Changing an existing dashboard".
 
 Work in a folder named `budget-work/` in the working folder. **Never overwrite a file there
-without saying which one and getting a yes.**
+without saying which one and getting a yes.** It holds the user's figures: if the working folder
+is a git repository, say so and keep `budget-work/` out of commits.
 
 ## Ask in short rounds
 
@@ -129,8 +130,10 @@ Write `budget-work/model.json` (reference.md has the shape), then:
    the fix is a choice.
 2. `budget.mjs summary --model budget-work/model.json`. Show the headline in a short table:
    revenue over the period, MRR and paid users at the end, new paid users, marketing spend,
-   blended CAC, new paid users per channel. Ask whether it looks plausible; adjust and repeat
-   until they say yes.
+   blended CAC, LTV/CAC, new paid users per channel. Ask whether it looks plausible; adjust
+   and repeat until they say yes. If LTV/CAC is below 1, say plainly that each new customer
+   costs more than they bring in over the LTV horizon: a plan can still be locked like that,
+   but it should be on purpose.
 3. Ask for the version's name and a one-line note ("Approved at the January planning
    review"), and write them to `version`.
 

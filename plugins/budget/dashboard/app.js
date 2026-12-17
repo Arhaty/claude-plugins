@@ -1584,9 +1584,11 @@
     const call = (server, tool, input) => mcp.callTool(server, tool, input);
     const entries = mappedEntries();
     const run = { at: new Date().toISOString(), months, values: 0, errors: [] };
+    // Shared across the months: a connector that can't answer is asked once per run.
+    const blocked = new Map();
     try {
       for (const month of months) {
-        const { values, errors } = await pullMonth(call, entries, month);
+        const { values, errors } = await pullMonth(call, entries, month, { blocked });
         run.errors.push(...errors.map((e) => ({ ...e, month })));
         run.values += values.length;
         if (values.length) storeMonth(month, values, run.at);

@@ -234,7 +234,27 @@ function payloadOf(result) {
  * short wait. call(server, tool, input) is mcp.callTool; sleep(ms) is injectable for tests.
  * Resolves { values: [{ metric, value }], errors: [{ metric, server, tool, code, message }] }.
  */
-export async function pullMonth(call, entries, month, { sleep, parallel = 4 } = {}) {
+/**
+ * Errors that mean the connector itself can't answer in this run: every later call to it
+ * would fail the same way, and some would ask the viewer again.
+ */
+export const SERVER_ERRORS = [
+  'needs_reauth',
+  'server_not_connected',
+  'selection_required',
+  'server_unavailable',
+  'blocked_by_policy',
+  'approval_required',
+  'not_granted',
+  'capability_disabled',
+];
+
+export async function pullMonth(
+  call,
+  entries,
+  month,
+  { sleep, parallel = 4, blocked = new Map() } = {}
+) {
   const wait = sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
   const values = [];
   const errors = [];
@@ -250,19 +270,27 @@ export async function pullMonth(call, entries, month, { sleep, parallel = 4 } = 
     }
     return aggregate(readPath(payloadOf(result), e.path), e.aggregate);
   };
+  const fail = (e, err) =>
+    errors.push({
+      metric: e.metric,
+      server: e.server,
+      tool: e.tool,
+      code: err?.code ?? 'upstream_error',
+      message: String(err?.message ?? err ?? ''),
+    });
   const queue = [...entries];
   const worker = async () => {
     for (let e = queue.shift(); e; e = queue.shift()) {
+      // A connector that already failed for good in this run is not called again.
+      if (blocked.has(e.server)) {
+        fail(e, blocked.get(e.server));
+        continue;
+      }
       try {
         values.push({ metric: e.metric, value: await one(e) });
       } catch (err) {
-        errors.push({
-          metric: e.metric,
-          server: e.server,
-          tool: e.tool,
-          code: err?.code ?? 'upstream_error',
-          message: String(err?.message ?? err ?? ''),
-        });
+        if (SERVER_ERRORS.includes(err?.code)) blocked.set(e.server, err);
+        fail(e, err);
       }
     }
   };

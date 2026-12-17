@@ -1671,7 +1671,27 @@ function payloadOf(result) {
  * short wait. call(server, tool, input) is mcp.callTool; sleep(ms) is injectable for tests.
  * Resolves { values: [{ metric, value }], errors: [{ metric, server, tool, code, message }] }.
  */
-async function pullMonth(call, entries, month, { sleep, parallel = 4 } = {}) {
+/**
+ * Errors that mean the connector itself can't answer in this run: every later call to it
+ * would fail the same way, and some would ask the viewer again.
+ */
+const SERVER_ERRORS = [
+  'needs_reauth',
+  'server_not_connected',
+  'selection_required',
+  'server_unavailable',
+  'blocked_by_policy',
+  'approval_required',
+  'not_granted',
+  'capability_disabled',
+];
+
+async function pullMonth(
+  call,
+  entries,
+  month,
+  { sleep, parallel = 4, blocked = new Map() } = {}
+) {
   const wait = sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
   const values = [];
   const errors = [];
@@ -1687,19 +1707,27 @@ async function pullMonth(call, entries, month, { sleep, parallel = 4 } = {}) {
     }
     return aggregate(readPath(payloadOf(result), e.path), e.aggregate);
   };
+  const fail = (e, err) =>
+    errors.push({
+      metric: e.metric,
+      server: e.server,
+      tool: e.tool,
+      code: err?.code ?? 'upstream_error',
+      message: String(err?.message ?? err ?? ''),
+    });
   const queue = [...entries];
   const worker = async () => {
     for (let e = queue.shift(); e; e = queue.shift()) {
+      // A connector that already failed for good in this run is not called again.
+      if (blocked.has(e.server)) {
+        fail(e, blocked.get(e.server));
+        continue;
+      }
       try {
         values.push({ metric: e.metric, value: await one(e) });
       } catch (err) {
-        errors.push({
-          metric: e.metric,
-          server: e.server,
-          tool: e.tool,
-          code: err?.code ?? 'upstream_error',
-          message: String(err?.message ?? err ?? ''),
-        });
+        if (SERVER_ERRORS.includes(err?.code)) blocked.set(e.server, err);
+        fail(e, err);
       }
     }
   };
@@ -3561,9 +3589,11 @@ function createStore(db, { onChange = () => {}, onError = () => {} } = {}) {
     const call = (server, tool, input) => mcp.callTool(server, tool, input);
     const entries = mappedEntries();
     const run = { at: new Date().toISOString(), months, values: 0, errors: [] };
+    // Shared across the months: a connector that can't answer is asked once per run.
+    const blocked = new Map();
     try {
       for (const month of months) {
-        const { values, errors } = await pullMonth(call, entries, month);
+        const { values, errors } = await pullMonth(call, entries, month, { blocked });
         run.errors.push(...errors.map((e) => ({ ...e, month })));
         run.values += values.length;
         if (values.length) storeMonth(month, values, run.at);

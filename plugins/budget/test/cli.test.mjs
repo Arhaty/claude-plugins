@@ -122,6 +122,8 @@ describe('budget.mjs summary', () => {
     assert.equal(r.out.paid_end, 64.12);
     assert.equal(r.out.marketing_spend, 18000, 'media 1000 and agency 500 a month');
     assert.equal(r.out.blended_cac, 300);
+    // LTV: ARPU 20 × margin 80% × 1 / churn 10% = 160, over CAC 300.
+    assert.equal(r.out.ltv_cac, 0.53);
     assert.deepEqual(r.out.channels, { search: { new_paid: 60 } });
   });
 
