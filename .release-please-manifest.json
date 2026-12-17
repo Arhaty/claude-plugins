@@ -3,5 +3,5 @@
   "plugins/write": "0.3.0",
   "plugins/pulse": "0.1.0",
   "plugins/utm": "0.3.0",
-  "plugins/budget": "0.0.0"
+  "plugins/budget": "0.1.0"
 }
