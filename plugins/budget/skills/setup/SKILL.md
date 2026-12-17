@@ -40,7 +40,9 @@ database document comes from it: never write a database document by hand.
    `mcp__<connector>__<tool>`). Without any, setup still works: every actual then comes from
    CSV paste or hand entry in the dashboard. Say so once, and offer to stop so they can connect
    their ad, analytics and billing tools in claude.ai Settings, Connectors first.
-3. **New or existing.** Ask whether this is a new budget or a change to an existing dashboard.
+3. **Node.** Run `budget.mjs page`. If Node isn't there (Node 20 or later), stop and say so:
+   setup can't check the model or write its documents without it.
+4. **New or existing.** Ask whether this is a new budget or a change to an existing dashboard.
    For an existing one, ask for its link, or find it with `list_artifacts` (query `budget`) and
    confirm which one. Then go to "Changing an existing dashboard".
 

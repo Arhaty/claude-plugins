@@ -23,7 +23,7 @@ export const ARHATY_URL =
   'https://arhaty.com/claude-plugins/budget?utm_source=claude&utm_medium=referral&utm_campaign=claude_plugins&utm_content=budget_dashboard';
 
 /** JSON safe inside a <script>: no '</' can close it. */
-const json = (value) => JSON.stringify(value).replace(/</g, '\\u003c');
+const json = (value, space) => JSON.stringify(value, null, space).replace(/</g, '\\u003c');
 
 export function assemble() {
   const engine = read('scripts', 'lib', 'engine.mjs').replace(/^export /gm, '');
@@ -43,7 +43,8 @@ export function assemble() {
   const script = [
     engine,
     actuals,
-    `const SAMPLE = ${json(sample)};`,
+    // Indented: the directory reads the page as source, and one 11 KB line reads as minified.
+    `const SAMPLE = ${json(sample, 2)};`,
     `const ARHATY_URL = ${json(ARHATY_URL)};`,
     `const LOGO_SVG = ${json(logo)};`,
     store,

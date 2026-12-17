@@ -56,6 +56,19 @@
           "jsonpath": "$.version"
         }
       ]
+    },
+    "plugins/budget": {
+      "component": "budget",
+      "package-name": "budget",
+      "initial-version": "0.1.0",
+      "changelog-path": "CHANGELOG.md",
+      "extra-files": [
+        {
+          "type": "json",
+          "path": ".claude-plugin/plugin.json",
+          "jsonpath": "$.version"
+        }
+      ]
     }
   }
 }
