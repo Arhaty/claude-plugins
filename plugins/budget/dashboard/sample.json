@@ -1,0 +1,938 @@
+{
+  "structure": {
+    "version": 1,
+    "business_model": "subscription",
+    "product": "web",
+    "currency": "EUR",
+    "period": {
+      "start": "2026-07",
+      "end": "2027-06"
+    },
+    "funnel": {
+      "type": "web",
+      "steps": [
+        {
+          "id": "visit",
+          "label": "Visit",
+          "event": "session_start"
+        },
+        {
+          "id": "signup",
+          "label": "Signup",
+          "event": "sign_up"
+        },
+        {
+          "id": "active",
+          "label": "Active",
+          "event": "first_project"
+        },
+        {
+          "id": "paid",
+          "label": "Paid",
+          "event": "purchase"
+        }
+      ]
+    },
+    "channels": [
+      {
+        "id": "search",
+        "name": "Paid search",
+        "driver": "media_budget"
+      },
+      {
+        "id": "social",
+        "name": "Paid social",
+        "driver": "media_budget"
+      },
+      {
+        "id": "affiliates",
+        "name": "Affiliates",
+        "driver": "partner_count"
+      },
+      {
+        "id": "seo",
+        "name": "SEO",
+        "driver": "traffic"
+      },
+      {
+        "id": "referral",
+        "name": "Referral",
+        "driver": "existing_base"
+      }
+    ],
+    "cost_lines": [
+      {
+        "id": "agency",
+        "name": "Search agency",
+        "channel": "search",
+        "category": "agencies",
+        "source": "manual"
+      },
+      {
+        "id": "creative",
+        "name": "Ad creative",
+        "channel": "social",
+        "category": "content",
+        "source": "manual"
+      },
+      {
+        "id": "articles",
+        "name": "SEO articles",
+        "channel": "seo",
+        "category": "content",
+        "source": "manual"
+      },
+      {
+        "id": "tools",
+        "name": "Marketing tools",
+        "channel": "shared",
+        "category": "tools",
+        "source": "manual",
+        "allocation": {
+          "type": "media_share"
+        }
+      },
+      {
+        "id": "team",
+        "name": "Growth team",
+        "channel": "shared",
+        "category": "team",
+        "source": "manual",
+        "allocation": {
+          "type": "fixed",
+          "shares": {
+            "search": 0.3,
+            "social": 0.3,
+            "affiliates": 0.1,
+            "seo": 0.2,
+            "referral": 0.1
+          }
+        }
+      },
+      {
+        "id": "hosting",
+        "name": "Hosting and support",
+        "channel": "shared",
+        "category": "cogs",
+        "source": "manual"
+      }
+    ],
+    "ltv_horizon": 36,
+    "attribution": {
+      "first_touch": false
+    },
+    "task_tool": "Linear"
+  },
+  "versions": [
+    {
+      "number": 1,
+      "name": "Budget FY27",
+      "note": "Approved at the July planning review.",
+      "author": "Owner",
+      "date": "2026-07-01",
+      "assumptions": {
+        "start": {
+          "paid": 4000,
+          "mrr": 156000
+        },
+        "global": {
+          "churn": 0.04,
+          "arpu_new": 39,
+          "expansion_rate": 0.01,
+          "contraction_rate": 0.004,
+          "cogs_pct": 0.18
+        },
+        "channels": {
+          "search": {
+            "inputs": {
+              "budget": 20000,
+              "cpc": 1.6
+            },
+            "rates": {
+              "signup": 0.06,
+              "active": 0.5,
+              "paid": 0.2
+            },
+            "lags": {
+              "paid": [0.6, 0.3, 0.1]
+            }
+          },
+          "social": {
+            "inputs": {
+              "budget": 15000,
+              "cpc": 0.9
+            },
+            "rates": {
+              "signup": 0.03,
+              "active": 0.4,
+              "paid": 0.15
+            },
+            "lags": {
+              "paid": [0.6, 0.3, 0.1]
+            }
+          },
+          "affiliates": {
+            "inputs": {
+              "partners": 40,
+              "visits_per_partner": 120,
+              "commission_rate": 0.3
+            },
+            "rates": {
+              "signup": 0.05,
+              "active": 0.5,
+              "paid": 0.25
+            },
+            "lags": {
+              "paid": [0.6, 0.3, 0.1]
+            }
+          },
+          "seo": {
+            "inputs": {
+              "sessions": [
+                30000, 30500, 31000, 32000, 33000, 34000, 35000, 36000, 37000, 38000, 39000, 40000
+              ]
+            },
+            "rates": {
+              "signup": 0.02,
+              "active": 0.45,
+              "paid": 0.12
+            },
+            "lags": {
+              "paid": [0.6, 0.3, 0.1]
+            }
+          },
+          "referral": {
+            "inputs": {
+              "referral_rate": 0.004,
+              "reward_per_referral": 20
+            },
+            "rates": {
+              "signup": 0.6,
+              "active": 0.7,
+              "paid": 0.5
+            }
+          }
+        },
+        "costs": {
+          "agency": 3000,
+          "creative": 2500,
+          "articles": 4000,
+          "tools": 1500,
+          "team": 18000,
+          "hosting": 5000
+        }
+      },
+      "initiatives": [
+        {
+          "id": "search_bidding",
+          "name": "Move search to target-CPA bidding",
+          "driver": "channels.search.inputs.cpc",
+          "change": {
+            "type": "relative",
+            "value": -0.1
+          },
+          "start": "2026-09",
+          "ramp": 2,
+          "confidence": "high",
+          "status": "shipped",
+          "owner": "Growth"
+        }
+      ]
+    },
+    {
+      "number": 2,
+      "name": "Budget FY27, Q2 revision",
+      "note": "More paid social from November; search CPC up after Q1.",
+      "author": "Owner",
+      "date": "2026-10-05",
+      "assumptions": {
+        "start": {
+          "paid": 4000,
+          "mrr": 156000
+        },
+        "global": {
+          "churn": 0.04,
+          "arpu_new": 39,
+          "expansion_rate": 0.01,
+          "contraction_rate": 0.004,
+          "cogs_pct": 0.18
+        },
+        "channels": {
+          "search": {
+            "inputs": {
+              "budget": 20000,
+              "cpc": 1.75
+            },
+            "rates": {
+              "signup": 0.06,
+              "active": 0.5,
+              "paid": 0.2
+            },
+            "lags": {
+              "paid": [0.6, 0.3, 0.1]
+            }
+          },
+          "social": {
+            "inputs": {
+              "budget": [
+                15000, 15000, 15000, 15000, 18000, 18000, 18000, 18000, 18000, 18000, 18000, 18000
+              ],
+              "cpc": 0.9
+            },
+            "rates": {
+              "signup": 0.03,
+              "active": 0.4,
+              "paid": 0.15
+            },
+            "lags": {
+              "paid": [0.6, 0.3, 0.1]
+            }
+          },
+          "affiliates": {
+            "inputs": {
+              "partners": 40,
+              "visits_per_partner": 120,
+              "commission_rate": 0.3
+            },
+            "rates": {
+              "signup": 0.05,
+              "active": 0.5,
+              "paid": 0.25
+            },
+            "lags": {
+              "paid": [0.6, 0.3, 0.1]
+            }
+          },
+          "seo": {
+            "inputs": {
+              "sessions": [
+                30000, 30500, 31000, 32000, 33000, 34000, 35000, 36000, 37000, 38000, 39000, 40000
+              ]
+            },
+            "rates": {
+              "signup": 0.02,
+              "active": 0.45,
+              "paid": 0.12
+            },
+            "lags": {
+              "paid": [0.6, 0.3, 0.1]
+            }
+          },
+          "referral": {
+            "inputs": {
+              "referral_rate": 0.004,
+              "reward_per_referral": 20
+            },
+            "rates": {
+              "signup": 0.6,
+              "active": 0.7,
+              "paid": 0.5
+            }
+          }
+        },
+        "costs": {
+          "agency": 3000,
+          "creative": 2500,
+          "articles": 4000,
+          "tools": 1500,
+          "team": 18000,
+          "hosting": 5000
+        }
+      },
+      "initiatives": [
+        {
+          "id": "search_bidding",
+          "name": "Move search to target-CPA bidding",
+          "driver": "channels.search.inputs.cpc",
+          "change": {
+            "type": "relative",
+            "value": -0.1
+          },
+          "start": "2026-09",
+          "ramp": 2,
+          "confidence": "high",
+          "status": "shipped",
+          "owner": "Growth"
+        }
+      ]
+    }
+  ],
+  "initiatives": [
+    {
+      "id": "search_bidding",
+      "name": "Move search to target-CPA bidding",
+      "driver": "channels.search.inputs.cpc",
+      "change": {
+        "type": "relative",
+        "value": -0.1
+      },
+      "start": "2026-09",
+      "ramp": 2,
+      "confidence": "high",
+      "status": "shipped",
+      "owner": "Growth"
+    },
+    {
+      "id": "onboarding",
+      "name": "Onboarding redesign",
+      "driver": "channels.search.rates.signup",
+      "change": {
+        "type": "absolute",
+        "value": 0.07,
+        "from": 0.06
+      },
+      "start": "2027-01",
+      "ramp": 2,
+      "confidence": "medium",
+      "status": "in_progress",
+      "owner": "Product",
+      "link": "https://linear.app/example/issue/GRO-12"
+    },
+    {
+      "id": "landing_tests",
+      "name": "Landing page tests",
+      "driver": "channels.search.rates.signup",
+      "change": {
+        "type": "relative",
+        "value": 0.05
+      },
+      "start": "2027-02",
+      "ramp": 1,
+      "confidence": "low",
+      "status": "planned",
+      "owner": "Growth"
+    },
+    {
+      "id": "partner_push",
+      "name": "Recruit 15 more affiliates",
+      "driver": "channels.affiliates.inputs.partners",
+      "change": {
+        "type": "absolute",
+        "value": 55,
+        "from": 40
+      },
+      "start": "2027-01",
+      "ramp": 3,
+      "confidence": "medium",
+      "status": "planned",
+      "owner": "Partnerships"
+    },
+    {
+      "id": "annual_plans",
+      "name": "Annual plan discount",
+      "driver": "global.churn",
+      "change": {
+        "type": "relative",
+        "value": -0.15
+      },
+      "start": "2027-03",
+      "ramp": 2,
+      "confidence": "low",
+      "status": "idea"
+    }
+  ],
+  "scenarios": {
+    "more_social": {
+      "name": "Paid social +30% from March",
+      "base": 2,
+      "overrides": {
+        "channels.social.inputs.budget": [
+          15000, 15000, 15000, 15000, 18000, 18000, 18000, 18000, 23400, 23400, 23400, 23400
+        ]
+      },
+      "initiatives": {
+        "annual_plans": {
+          "include": true
+        }
+      }
+    }
+  },
+  "actuals": {
+    "2026-07": {
+      "closed": true,
+      "fetched_at": "2026-08-02T08:00:00Z",
+      "channels": {
+        "search": {
+          "inputs": {
+            "budget": 20550,
+            "cpc": 1.66
+          },
+          "steps": {
+            "visit": 11500,
+            "signup": 826,
+            "active": 356,
+            "paid": 42
+          },
+          "cohort": {
+            "signup": 826,
+            "active": 363,
+            "paid": 45
+          }
+        },
+        "social": {
+          "inputs": {
+            "budget": 15332,
+            "cpc": 0.91
+          },
+          "steps": {
+            "visit": 16211,
+            "signup": 530,
+            "active": 212,
+            "paid": 18
+          },
+          "cohort": {
+            "signup": 530,
+            "active": 216,
+            "paid": 19
+          }
+        },
+        "affiliates": {
+          "inputs": {
+            "partners": 41,
+            "visits_per_partner": 114,
+            "commission_rate": 0.3066
+          },
+          "steps": {
+            "visit": 5043,
+            "signup": 225,
+            "active": 116,
+            "paid": 19
+          }
+        },
+        "seo": {
+          "inputs": {
+            "sessions": 30047
+          },
+          "steps": {
+            "visit": 29846,
+            "signup": 661,
+            "active": 290,
+            "paid": 18
+          }
+        },
+        "referral": {
+          "inputs": {
+            "referral_rate": 0.0042,
+            "reward_per_referral": 21
+          },
+          "steps": {
+            "visit": 17,
+            "signup": 10,
+            "active": 7,
+            "paid": 3
+          }
+        }
+      },
+      "global": {
+        "new_paid": 100,
+        "churned_paid": 164,
+        "paid_end": 3936,
+        "new_mrr": 3836,
+        "expansion": 1947,
+        "contraction": 582,
+        "churned_mrr": 6242,
+        "mrr_end": 154959,
+        "revenue": 154959
+      },
+      "costs": {
+        "agency": 3000,
+        "creative": 2298,
+        "articles": 4000,
+        "tools": 1489,
+        "team": 18000,
+        "hosting": 5093
+      }
+    },
+    "2026-08": {
+      "closed": true,
+      "fetched_at": "2026-09-02T08:00:00Z",
+      "channels": {
+        "search": {
+          "inputs": {
+            "budget": 18941,
+            "cpc": 1.66
+          },
+          "steps": {
+            "visit": 13375,
+            "signup": 760,
+            "active": 396,
+            "paid": 74
+          },
+          "cohort": {
+            "signup": 760,
+            "active": 404,
+            "paid": 80
+          }
+        },
+        "social": {
+          "inputs": {
+            "budget": 15736,
+            "cpc": 0.85
+          },
+          "steps": {
+            "visit": 16828,
+            "signup": 501,
+            "active": 196,
+            "paid": 25
+          },
+          "cohort": {
+            "signup": 501,
+            "active": 200,
+            "paid": 27
+          }
+        },
+        "affiliates": {
+          "inputs": {
+            "partners": 40,
+            "visits_per_partner": 115,
+            "commission_rate": 0.2966
+          },
+          "steps": {
+            "visit": 4697,
+            "signup": 231,
+            "active": 125,
+            "paid": 30
+          }
+        },
+        "seo": {
+          "inputs": {
+            "sessions": 30616
+          },
+          "steps": {
+            "visit": 29444,
+            "signup": 590,
+            "active": 269,
+            "paid": 28
+          }
+        },
+        "referral": {
+          "inputs": {
+            "referral_rate": 0.0042,
+            "reward_per_referral": 20
+          },
+          "steps": {
+            "visit": 16,
+            "signup": 9,
+            "active": 7,
+            "paid": 3
+          }
+        }
+      },
+      "global": {
+        "new_paid": 160,
+        "churned_paid": 170,
+        "paid_end": 3926,
+        "new_mrr": 6250,
+        "expansion": 1708,
+        "contraction": 667,
+        "churned_mrr": 7249,
+        "mrr_end": 155001,
+        "revenue": 155001
+      },
+      "costs": {
+        "agency": 3000,
+        "creative": 2397,
+        "articles": 4000,
+        "tools": 1531,
+        "team": 18000,
+        "hosting": 5071
+      }
+    },
+    "2026-09": {
+      "closed": true,
+      "fetched_at": "2026-10-02T08:00:00Z",
+      "channels": {
+        "search": {
+          "inputs": {
+            "budget": 20707,
+            "cpc": 1.46
+          },
+          "steps": {
+            "visit": 12674,
+            "signup": 723,
+            "active": 360,
+            "paid": 73
+          },
+          "cohort": {
+            "signup": 723,
+            "active": 367,
+            "paid": 79
+          }
+        },
+        "social": {
+          "inputs": {
+            "budget": 14376,
+            "cpc": 0.85
+          },
+          "steps": {
+            "visit": 15630,
+            "signup": 538,
+            "active": 180,
+            "paid": 29
+          },
+          "cohort": {
+            "signup": 538,
+            "active": 184,
+            "paid": 31
+          }
+        },
+        "affiliates": {
+          "inputs": {
+            "partners": 40,
+            "visits_per_partner": 121,
+            "commission_rate": 0.287
+          },
+          "steps": {
+            "visit": 5181,
+            "signup": 224,
+            "active": 124,
+            "paid": 27
+          }
+        },
+        "seo": {
+          "inputs": {
+            "sessions": 32517
+          },
+          "steps": {
+            "visit": 33092,
+            "signup": 677,
+            "active": 305,
+            "paid": 36
+          }
+        },
+        "referral": {
+          "inputs": {
+            "referral_rate": 0.0038,
+            "reward_per_referral": 19
+          },
+          "steps": {
+            "visit": 16,
+            "signup": 9,
+            "active": 6,
+            "paid": 3
+          }
+        }
+      },
+      "global": {
+        "new_paid": 168,
+        "churned_paid": 169,
+        "paid_end": 3925,
+        "new_mrr": 6376,
+        "expansion": 1869,
+        "contraction": 617,
+        "churned_mrr": 6915,
+        "mrr_end": 155714,
+        "revenue": 155714
+      },
+      "costs": {
+        "agency": 3000,
+        "creative": 2238,
+        "articles": 4000,
+        "tools": 1557,
+        "team": 18000,
+        "hosting": 5062
+      }
+    },
+    "2026-10": {
+      "closed": true,
+      "fetched_at": "2026-11-02T08:00:00Z",
+      "channels": {
+        "search": {
+          "inputs": {
+            "budget": 18807,
+            "cpc": 1.44
+          },
+          "steps": {
+            "visit": 12248,
+            "signup": 821,
+            "active": 341,
+            "paid": 75
+          },
+          "cohort": {
+            "signup": 821,
+            "active": 348,
+            "paid": 81
+          }
+        },
+        "social": {
+          "inputs": {
+            "budget": 14439,
+            "cpc": 0.95
+          },
+          "steps": {
+            "visit": 17032,
+            "signup": 551,
+            "active": 177,
+            "paid": 33
+          },
+          "cohort": {
+            "signup": 551,
+            "active": 181,
+            "paid": 36
+          }
+        },
+        "affiliates": {
+          "inputs": {
+            "partners": 39,
+            "visits_per_partner": 121,
+            "commission_rate": 0.2839
+          },
+          "steps": {
+            "visit": 4850,
+            "signup": 250,
+            "active": 113,
+            "paid": 28
+          }
+        },
+        "seo": {
+          "inputs": {
+            "sessions": 30206
+          },
+          "steps": {
+            "visit": 33379,
+            "signup": 671,
+            "active": 303,
+            "paid": 34
+          }
+        },
+        "referral": {
+          "inputs": {
+            "referral_rate": 0.0042,
+            "reward_per_referral": 19
+          },
+          "steps": {
+            "visit": 15,
+            "signup": 10,
+            "active": 6,
+            "paid": 3
+          }
+        }
+      },
+      "global": {
+        "new_paid": 173,
+        "churned_paid": 177,
+        "paid_end": 3921,
+        "new_mrr": 6991,
+        "expansion": 2050,
+        "contraction": 736,
+        "churned_mrr": 7050,
+        "mrr_end": 156969,
+        "revenue": 156969
+      },
+      "costs": {
+        "agency": 3000,
+        "creative": 2420,
+        "articles": 4000,
+        "tools": 1462,
+        "team": 20500,
+        "hosting": 5318
+      }
+    },
+    "2026-11": {
+      "closed": true,
+      "fetched_at": "2026-12-02T08:00:00Z",
+      "channels": {
+        "search": {
+          "inputs": {
+            "budget": 20929,
+            "cpc": 1.42
+          },
+          "steps": {
+            "visit": 13264,
+            "signup": 732,
+            "active": 351,
+            "paid": 73
+          },
+          "cohort": {
+            "signup": 732,
+            "active": 358,
+            "paid": 79
+          }
+        },
+        "social": {
+          "inputs": {
+            "budget": 15405,
+            "cpc": 0.89
+          },
+          "steps": {
+            "visit": 16271,
+            "signup": 515,
+            "active": 211,
+            "paid": 29
+          },
+          "cohort": {
+            "signup": 515,
+            "active": 215,
+            "paid": 31
+          }
+        },
+        "affiliates": {
+          "inputs": {
+            "partners": 41,
+            "visits_per_partner": 125,
+            "commission_rate": 0.3151
+          },
+          "steps": {
+            "visit": 4569,
+            "signup": 229,
+            "active": 134,
+            "paid": 34
+          }
+        },
+        "seo": {
+          "inputs": {
+            "sessions": 33227
+          },
+          "steps": {
+            "visit": 31414,
+            "signup": 683,
+            "active": 271,
+            "paid": 35
+          }
+        },
+        "referral": {
+          "inputs": {
+            "referral_rate": 0.004,
+            "reward_per_referral": 19
+          },
+          "steps": {
+            "visit": 17,
+            "signup": 11,
+            "active": 7,
+            "paid": 3
+          }
+        }
+      },
+      "global": {
+        "new_paid": 174,
+        "churned_paid": 170,
+        "paid_end": 3925,
+        "new_mrr": 6801,
+        "expansion": 1769,
+        "contraction": 630,
+        "churned_mrr": 7097,
+        "mrr_end": 157812,
+        "revenue": 157812
+      },
+      "costs": {
+        "agency": 3000,
+        "creative": 2362,
+        "articles": 4000,
+        "tools": 1538,
+        "team": 20500,
+        "hosting": 4954
+      }
+    },
+    "2026-12": {
+      "closed": false,
+      "fetched_at": "2026-12-16T08:00:00Z",
+      "channels": {
+        "search": {
+          "inputs": {
+            "budget": 10400
+          }
+        }
+      }
+    }
+  }
+}

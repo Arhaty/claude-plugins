@@ -39,6 +39,14 @@
       "category": "marketing",
       "homepage": "https://github.com/arhaty/claude-plugins/tree/main/plugins/utm",
       "license": "MIT"
+    },
+    {
+      "name": "budget",
+      "source": "./plugins/budget",
+      "description": "Builds a marketing-driven budget for a subscription business as a claude.ai dashboard: monthly budget versions, actuals from your connectors, forecast, initiatives and variance, channel by channel.",
+      "category": "marketing",
+      "homepage": "https://github.com/arhaty/claude-plugins/tree/main/plugins/budget",
+      "license": "MIT"
     }
   ]
 }

@@ -1,0 +1,26 @@
+{
+  "name": "budget",
+  "version": "0.0.0",
+  "description": "Builds a marketing-driven budget for a subscription business as a claude.ai dashboard: monthly budget versions, actuals from your connectors, forecast, initiatives and variance, channel by channel.",
+  "author": {
+    "name": "Arhaty",
+    "url": "https://github.com/arhaty"
+  },
+  "homepage": "https://github.com/arhaty/claude-plugins/tree/main/plugins/budget",
+  "privacyPolicyUrl": "https://github.com/arhaty/claude-plugins/tree/main/plugins/budget#privacy",
+  "repository": "https://github.com/arhaty/claude-plugins",
+  "license": "MIT",
+  "keywords": [
+    "budget",
+    "forecast",
+    "business-plan",
+    "budget-vs-actual",
+    "cac",
+    "ltv",
+    "marketing"
+  ],
+  "metadata": {
+    "requires": "A claude.ai account with artifacts, and Claude Cowork, the Claude desktop app, or Claude Code with the artifacts connector for setup. Node 20 or later. Connectors are optional.",
+    "setupCommand": "/budget:setup"
+  }
+}

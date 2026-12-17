@@ -1,0 +1,10 @@
+{
+  "db": {
+    "rules": [
+      { "path": "model", "read": "view", "write": "admin" },
+      { "path": "versions", "read": "view", "write": "admin" }
+    ]
+  },
+  "user": { "scopes": ["profile"] },
+  "downloads": {}
+}

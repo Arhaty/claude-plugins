@@ -1,0 +1,365 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/arhaty/claude-plugins/main/plugins/budget/schemas/model.schema.json",
+  "title": "Budget model",
+  "description": "The documents the budget dashboard keeps in its artifact database. Written by /budget:setup and /budget:initiative, edited in the dashboard, read by scripts/lib/engine.mjs.",
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,39}$"
+    },
+    "month": {
+      "description": "A calendar month, YYYY-MM.",
+      "type": "string",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
+    },
+    "series": {
+      "description": "A number for every month, or an array with one number per month of the period.",
+      "oneOf": [
+        { "type": "number" },
+        { "type": "array", "items": { "type": "number" }, "minItems": 1 }
+      ]
+    },
+    "structure": {
+      "description": "model/structure: what the business looks like. Changed only by /budget:setup.",
+      "type": "object",
+      "required": ["version", "business_model", "currency", "period", "funnel", "channels"],
+      "additionalProperties": false,
+      "properties": {
+        "version": { "const": 1 },
+        "business_model": {
+          "description": "Only subscription businesses are supported in v1.",
+          "const": "subscription"
+        },
+        "product": { "enum": ["web", "app", "both"] },
+        "currency": {
+          "description": "ISO 4217 code.",
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "period": {
+          "type": "object",
+          "required": ["start", "end"],
+          "additionalProperties": false,
+          "properties": {
+            "start": { "$ref": "#/$defs/month" },
+            "end": { "$ref": "#/$defs/month" }
+          }
+        },
+        "funnel": {
+          "type": "object",
+          "required": ["type", "steps"],
+          "additionalProperties": false,
+          "properties": {
+            "type": { "enum": ["web", "app"] },
+            "steps": {
+              "description": "From first touch to paid. The last step is always paid.",
+              "type": "array",
+              "minItems": 2,
+              "items": {
+                "type": "object",
+                "required": ["id", "label"],
+                "additionalProperties": false,
+                "properties": {
+                  "id": { "$ref": "#/$defs/id" },
+                  "label": { "type": "string", "minLength": 1 },
+                  "event": {
+                    "description": "The user's own event name for this step.",
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "channels": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["id", "name", "driver"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "$ref": "#/$defs/id" },
+              "name": { "type": "string", "minLength": 1 },
+              "driver": {
+                "enum": ["media_budget", "partner_count", "headcount", "traffic", "existing_base"]
+              }
+            }
+          }
+        },
+        "cost_lines": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "name", "channel", "category", "source"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "$ref": "#/$defs/id" },
+              "name": { "type": "string", "minLength": 1 },
+              "channel": {
+                "description": "A channel id, or shared for a line split by its allocation.",
+                "$ref": "#/$defs/id"
+              },
+              "category": {
+                "enum": ["media", "agencies", "tools", "content", "team", "cogs", "other"]
+              },
+              "source": { "enum": ["connector", "manual"] },
+              "allocation": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "required": ["type", "shares"],
+                    "additionalProperties": false,
+                    "properties": {
+                      "type": { "const": "fixed" },
+                      "shares": { "type": "object" }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "required": ["type"],
+                    "additionalProperties": false,
+                    "properties": { "type": { "const": "media_share" } }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "ltv_horizon": {
+          "description": "Months an LTV may count at most. Default 36.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "attribution": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "first_touch": {
+              "description": "Customer records carry a first-touch channel, so per-channel churn and ARPU can be used.",
+              "type": "boolean"
+            }
+          }
+        },
+        "task_tool": {
+          "description": "The team's task tool, for initiative links. Display name only.",
+          "type": "string"
+        }
+      }
+    },
+    "assumptions": {
+      "description": "One version's inputs to the engine.",
+      "type": "object",
+      "required": ["global", "channels"],
+      "additionalProperties": false,
+      "properties": {
+        "start": {
+          "description": "Paid users and MRR at the end of the month before the period.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "paid": { "type": "number", "minimum": 0 },
+            "mrr": { "type": "number", "minimum": 0 }
+          }
+        },
+        "global": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "churn": { "$ref": "#/$defs/series" },
+            "arpu_new": { "$ref": "#/$defs/series" },
+            "expansion_rate": { "$ref": "#/$defs/series" },
+            "contraction_rate": { "$ref": "#/$defs/series" },
+            "cogs_pct": { "$ref": "#/$defs/series" },
+            "cogs_per_paid": { "$ref": "#/$defs/series" }
+          }
+        },
+        "channels": {
+          "description": "Keyed by channel id.",
+          "type": "object"
+        },
+        "costs": {
+          "description": "Budgeted amount per cost line id.",
+          "type": "object"
+        }
+      }
+    },
+    "channel_assumptions": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "inputs": { "type": "object" },
+        "rates": {
+          "description": "Conversion into each funnel step after the first, keyed by step id.",
+          "type": "object"
+        },
+        "lags": {
+          "description": "Per step id: the share of eventual conversions in month 0, 1, 2... Sums to 1.",
+          "type": "object"
+        },
+        "churn": { "$ref": "#/$defs/series" },
+        "arpu_new": { "$ref": "#/$defs/series" }
+      }
+    },
+    "initiative": {
+      "description": "initiatives/{id}: planned work expected to move one driver.",
+      "type": "object",
+      "required": ["id", "name", "driver", "change", "start", "ramp", "confidence", "status"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "type": "string", "minLength": 1 },
+        "driver": {
+          "description": "The driver's path: channels.<id>.inputs.<input>, channels.<id>.rates.<step> or global.<assumption>.",
+          "type": "string",
+          "pattern": "^(channels\\.[a-z][a-z0-9_]*\\.(inputs|rates)\\.[a-z][a-z0-9_]*|channels\\.[a-z][a-z0-9_]*\\.(churn|arpu_new)|global\\.[a-z_]+)$"
+        },
+        "change": {
+          "type": "object",
+          "required": ["type", "value"],
+          "additionalProperties": false,
+          "properties": {
+            "type": { "enum": ["relative", "absolute"] },
+            "value": {
+              "description": "Relative: the change as a fraction, -0.1 for -10%. Absolute: the target value.",
+              "type": "number"
+            },
+            "from": {
+              "description": "Absolute only: the baseline value when the initiative was written. Shown, never computed with.",
+              "type": "number"
+            }
+          }
+        },
+        "start": { "$ref": "#/$defs/month" },
+        "ramp": { "type": "integer", "minimum": 0 },
+        "confidence": { "enum": ["low", "medium", "high"] },
+        "status": { "enum": ["idea", "planned", "in_progress", "shipped", "dropped"] },
+        "owner": { "type": "string" },
+        "link": { "type": "string", "pattern": "^https://" }
+      }
+    },
+    "version": {
+      "description": "versions/{id}: a locked version. Never updated after it is written.",
+      "type": "object",
+      "required": ["number", "name", "date", "assumptions", "initiatives"],
+      "additionalProperties": false,
+      "properties": {
+        "number": { "type": "integer", "minimum": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "note": { "type": "string" },
+        "author": { "type": "string" },
+        "date": { "type": "string" },
+        "assumptions": { "$ref": "#/$defs/assumptions" },
+        "initiatives": { "type": "array", "items": { "$ref": "#/$defs/initiative" } }
+      }
+    },
+    "scenario": {
+      "description": "scenarios/{id}: an unsaved what-if branched from a version.",
+      "type": "object",
+      "required": ["name", "base"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "base": { "type": "integer", "minimum": 1 },
+        "overrides": {
+          "description": "Driver path to the series that replaces it.",
+          "type": "object"
+        },
+        "initiatives": {
+          "description": "Initiative id to { include, change }.",
+          "type": "object"
+        }
+      }
+    },
+    "draft": {
+      "description": "drafts/main: the assumptions being edited for the next version.",
+      "type": "object",
+      "required": ["base", "assumptions"],
+      "additionalProperties": false,
+      "properties": {
+        "base": { "type": "integer", "minimum": 1 },
+        "assumptions": { "$ref": "#/$defs/assumptions" }
+      }
+    },
+    "costs_month": {
+      "description": "costs/{YYYY-MM}: hand-entered actual amount per cost line id.",
+      "type": "object",
+      "additionalProperties": { "type": "number", "minimum": 0 }
+    },
+    "mapping_entry": {
+      "type": "object",
+      "required": ["metric", "server", "tool", "input", "path", "aggregate", "unit"],
+      "additionalProperties": false,
+      "properties": {
+        "metric": {
+          "description": "channels.<id>.inputs.<input>, channels.<id>.steps.<step>, channels.<id>.cohort.<step>, global.<figure> or costs.<line>.",
+          "type": "string"
+        },
+        "server": { "type": "string", "minLength": 1 },
+        "tool": { "type": "string", "minLength": 1 },
+        "input": {
+          "description": "The tool's input; {month_start} and {month_end} are filled in at refresh.",
+          "type": "object"
+        },
+        "path": {
+          "description": "Where the value sits in the result, as dot-separated keys and [n] indices.",
+          "type": "string"
+        },
+        "aggregate": { "enum": ["sum", "first", "last", "count", "mean"] },
+        "unit": { "enum": ["count", "money", "rate"] },
+        "verified": {
+          "description": "When the test call at setup succeeded.",
+          "type": "string"
+        }
+      }
+    },
+    "mapping": {
+      "description": "model/mapping: one entry per metric pulled from a connector.",
+      "type": "object",
+      "required": ["entries"],
+      "additionalProperties": false,
+      "properties": {
+        "entries": { "type": "array", "items": { "$ref": "#/$defs/mapping_entry" } }
+      }
+    },
+    "actuals_month": {
+      "description": "actuals/{YYYY-MM}: aggregate figures only, never a customer identifier.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "closed": { "type": "boolean" },
+        "fetched_at": { "type": "string" },
+        "channels": {
+          "description": "Per channel id: { inputs, steps, cohort, driver_cost }.",
+          "type": "object"
+        },
+        "global": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "new_paid": { "type": "number" },
+            "churned_paid": { "type": "number" },
+            "paid_end": { "type": "number" },
+            "new_mrr": { "type": "number" },
+            "expansion": { "type": "number" },
+            "contraction": { "type": "number" },
+            "churned_mrr": { "type": "number" },
+            "mrr_end": { "type": "number" },
+            "revenue": { "type": "number" },
+            "cogs": { "type": "number" },
+            "churn": { "type": "number" }
+          }
+        },
+        "costs": {
+          "description": "Actual amount per cost line id.",
+          "type": "object"
+        },
+        "errors": {
+          "description": "Metric to the error the last refresh met.",
+          "type": "object"
+        }
+      }
+    }
+  }
+}

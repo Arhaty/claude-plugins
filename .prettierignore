@@ -3,3 +3,4 @@ pnpm-lock.yaml
 .release-please-manifest.json
 plugins/*/.claude-plugin/plugin.json
 plugins/utm/assets/builder.html
+plugins/budget/assets/dashboard.html
