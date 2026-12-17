@@ -695,3 +695,17 @@ body.waiting main,
 body.waiting #basis-note {
   display: none;
 }
+
+/* A connector figure that could not be read. Text only: status colours never mark data. */
+td.bad {
+  color: var(--error);
+}
+
+/* Tables of words, not figures: every column reads from the left. */
+table.text th,
+table.text td {
+  text-align: left;
+}
+p code {
+  white-space: nowrap;
+}

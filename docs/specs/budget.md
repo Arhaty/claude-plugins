@@ -342,6 +342,10 @@ connector is hardcoded. Setup builds a **mapping**, one entry per metric:
 - **Refresh** pulls every open month and the last closed month, writes `actuals/{month}`, and
   shows per-metric errors without blocking the rest. Retries only errors the platform marks
   retryable. A closed month is re-pulled only on explicit request.
+- **CSV paste** takes `month,figure,value` lines separated by commas, semicolons or tabs, with
+  double quotes around a field that holds the separator. A comma inside a number is read only
+  as a thousands separator: `1,5` is refused, never read as 15. Refused lines stay in the box
+  with their reason. A "Paste actuals" button in the header opens it from any tab.
 - **Viewers without connectors** see stored actuals and a disabled Refresh button that says why.
 
 ## 9. Skills

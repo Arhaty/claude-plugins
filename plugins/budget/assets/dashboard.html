@@ -708,6 +708,20 @@ body.waiting #basis-note {
   display: none;
 }
 
+/* A connector figure that could not be read. Text only: status colours never mark data. */
+td.bad {
+  color: var(--error);
+}
+
+/* Tables of words, not figures: every column reads from the left. */
+table.text th,
+table.text td {
+  text-align: left;
+}
+p code {
+  white-space: nowrap;
+}
+
     </style>
   </head>
   <body>
@@ -762,6 +776,7 @@ body.waiting #basis-note {
           </select>
         </label>
         <button id="c-refresh" type="button">Refresh actuals</button>
+        <button id="c-paste" type="button">Paste actuals</button>
       </form>
       <p id="basis-note" class="note"></p>
     </header>
@@ -1418,6 +1433,327 @@ function variance(a, b) {
     if (value === null || b[i] === null) return { abs: null, pct: null };
     return { abs: value - b[i], pct: ratio(value - b[i], Math.abs(b[i])) };
   });
+}
+
+/**
+ * Actuals from connectors and CSV: pure functions, no imports. The dashboard inlines this file
+ * (export stripped) next to the engine, the setup skill imports it, and test/actuals.test.mjs
+ * runs it against a fake connector.
+ *
+ * A mapping entry (schemas/model.schema.json, mapping_entry) names one figure and where it comes
+ * from: a connector, a tool, the tool's input with {month_start} and {month_end} placeholders,
+ * a path to the value in the result, and how to aggregate the values the path finds.
+ */
+
+const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+/** The global figures a month of actuals may hold: actuals_month.global in the schema. */
+const GLOBAL_FIGURES = [
+  'new_paid',
+  'churned_paid',
+  'paid_end',
+  'new_mrr',
+  'expansion',
+  'contraction',
+  'churned_mrr',
+  'mrr_end',
+  'revenue',
+  'cogs',
+  'churn',
+];
+
+/** First and last day of a month, as the placeholders a mapping's input uses. */
+function monthBounds(month) {
+  const [y, m] = month.split('-').map(Number);
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return {
+    month,
+    month_start: `${month}-01`,
+    month_end: `${month}-${String(last).padStart(2, '0')}`,
+  };
+}
+
+/** A tool input with every {month_start}, {month_end} and {month} filled in for a month. */
+function fillInput(value, month) {
+  const b = monthBounds(month);
+  if (typeof value === 'string')
+    return value.replace(/\{(month_start|month_end|month)\}/g, (_, k) => b[k]);
+  if (Array.isArray(value)) return value.map((v) => fillInput(v, month));
+  if (value && typeof value === 'object')
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, fillInput(v, month)]));
+  return value;
+}
+
+/**
+ * The values at a path in a result: dot-separated keys, [n] for an index and [*] for every
+ * item of an array. Always an array, empty when the path finds nothing.
+ */
+function readPath(payload, path) {
+  const parts = [];
+  for (const piece of String(path ?? '').split('.')) {
+    if (!piece) continue;
+    const m = piece.match(/^([^[\]]*)((?:\[(?:\d+|\*)\])*)$/);
+    if (!m) throw new Error(`path ${path}: can’t read ${piece}`);
+    if (m[1]) parts.push(m[1]);
+    for (const [, ix] of m[2].matchAll(/\[(\d+|\*)\]/g)) parts.push(ix === '*' ? '*' : Number(ix));
+  }
+  let current = [payload];
+  for (const part of parts) {
+    const next = [];
+    for (const v of current) {
+      if (v === null || v === undefined) continue;
+      if (part === '*') {
+        if (Array.isArray(v)) next.push(...v);
+      } else if (typeof part === 'number') {
+        if (Array.isArray(v) && part < v.length) next.push(v[part]);
+      } else if (typeof v === 'object' && Object.hasOwn(v, part)) next.push(v[part]);
+    }
+    current = next;
+  }
+  return current.filter((v) => v !== undefined);
+}
+
+/** A number from a connector value: numbers, and numeric strings such as "1,204.5" or "12%". */
+function toNumber(v) {
+  if (typeof v === 'number') return Number.isFinite(v) ? v : null;
+  if (typeof v !== 'string') return null;
+  let s = v.trim();
+  const pct = s.endsWith('%');
+  if (pct) s = s.slice(0, -1).trim();
+  // Commas only as thousands separators: "1,5" is refused, never read as 15.
+  if (s.includes(',')) {
+    if (!/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)) return null;
+    s = s.replace(/,/g, '');
+  }
+  const n = Number(s);
+  if (!s || !Number.isFinite(n)) return null;
+  return pct ? n / 100 : n;
+}
+
+/** Aggregate the values a path found. count counts them; the rest need numbers. */
+function aggregate(values, how) {
+  // A path that lands on one array counts its items; one with [*] counts what it found.
+  if (how === 'count')
+    return values.length === 1 && Array.isArray(values[0]) ? values[0].length : values.length;
+  if (!values.length) throw Object.assign(new Error('the path found no value'), { code: 'empty' });
+  const nums = values.map(toNumber);
+  if (nums.includes(null))
+    throw Object.assign(new Error('a value at the path isn’t a number'), { code: 'not_number' });
+  if (how === 'sum') return nums.reduce((a, b) => a + b, 0);
+  if (how === 'first') return nums[0];
+  if (how === 'last') return nums.at(-1);
+  if (how === 'mean') return nums.reduce((a, b) => a + b, 0) / nums.length;
+  throw new Error(`unknown aggregate ${how}`);
+}
+
+/**
+ * Where a figure goes in a month's documents, checked against the model: { doc, keys } with
+ * doc 'actuals' or 'costs', or { error } when the model has no such figure. drivers is the
+ * engine's DRIVERS, for each channel's inputs.
+ */
+function figureTarget(metric, structure, drivers) {
+  const p = String(metric ?? '').split('.');
+  const steps = structure.funnel.steps.map((s) => s.id);
+  if (p[0] === 'global' && p.length === 2) {
+    return GLOBAL_FIGURES.includes(p[1])
+      ? { doc: 'actuals', keys: p }
+      : { error: `there is no global figure ${p[1]}` };
+  }
+  if (p[0] === 'costs' && p.length === 2) {
+    return (structure.cost_lines ?? []).some((c) => c.id === p[1])
+      ? { doc: 'costs', keys: [p[1]] }
+      : { error: `there is no cost line ${p[1]}` };
+  }
+  if (p[0] === 'channels') {
+    const ch = structure.channels.find((c) => c.id === p[1]);
+    if (!ch) return { error: `there is no channel ${p[1]}` };
+    if (p.length === 3 && p[2] === 'driver_cost') return { doc: 'actuals', keys: p };
+    if (p.length === 4 && p[2] === 'inputs')
+      return drivers[ch.driver].inputs.includes(p[3])
+        ? { doc: 'actuals', keys: p }
+        : { error: `${ch.name} has no driver input ${p[3]}` };
+    if (p.length === 4 && (p[2] === 'steps' || p[2] === 'cohort'))
+      return steps.includes(p[3])
+        ? { doc: 'actuals', keys: p }
+        : { error: `the funnel has no step ${p[3]}` };
+  }
+  return { error: `${metric} isn’t a figure the model reads` };
+}
+
+/** Set one figure in a month's documents, { actuals, costs }, making the objects it needs. */
+function setFigure(docs, target, value) {
+  const keys = [...target.keys];
+  const leaf = keys.pop();
+  keys.reduce((o, k) => (o[k] ??= {}), docs[target.doc])[leaf] = value;
+}
+
+/**
+ * Parse pasted CSV, one figure a line: month,figure,value. A header line is skipped.
+ * Resolves { rows: [{ month, metric, value }], refused: [{ line, reason }] }.
+ */
+function parseCsv(text, structure, drivers) {
+  const rows = [];
+  const refused = [];
+  for (const raw of String(text).split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    const [month, metric, value, ...rest] = splitLine(line);
+    if (/^month$/i.test(month) && rows.length + refused.length === 0) continue;
+    const v = toNumber(value ?? '');
+    let reason = null;
+    if (rest.length) reason = 'more than three columns';
+    else if (!MONTH_RE.test(month ?? '')) reason = 'the month isn’t YYYY-MM';
+    else if (v === null) reason = 'the value isn’t a number';
+    else reason = figureTarget(metric, structure, drivers).error ?? null;
+    if (reason) refused.push({ line, reason });
+    else rows.push({ month, metric, value: v });
+  }
+  return { rows, refused };
+}
+
+/**
+ * One CSV line into fields. The separator is a tab if the line has one, else a semicolon
+ * if it has one, else a comma; double quotes keep a separator inside a field.
+ */
+function splitLine(line) {
+  const sep = line.includes('\t') ? '\t' : line.includes(';') ? ';' : ',';
+  const out = [];
+  let field = '';
+  let quoted = false;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (quoted) {
+      if (c === '"' && line[i + 1] === '"') {
+        field += '"';
+        i++;
+      } else if (c === '"') quoted = false;
+      else field += c;
+    } else if (c === '"') quoted = true;
+    else if (c === sep) {
+      out.push(field.trim());
+      field = '';
+    } else field += c;
+  }
+  out.push(field.trim());
+  return out;
+}
+
+/**
+ * The months a refresh pulls: every open month that has begun, and the last closed month,
+ * whose figures can still settle. A closed month is pulled again only when asked for.
+ */
+function refreshMonths(months, actuals, now, only = null) {
+  if (only) return only.filter((m) => months.includes(m) && m <= now);
+  const started = months.filter((m) => m <= now);
+  const closed = started.filter((m) => actuals[m]?.closed);
+  const open = started.filter((m) => !actuals[m]?.closed);
+  const lastClosed = closed.at(-1);
+  return [...(lastClosed ? [lastClosed] : []), ...open];
+}
+
+/** A connector result's value, from its payload or, when it answers in several blocks, all of them. */
+function payloadOf(result) {
+  if (result?.payload !== undefined && result?.payload !== null) return result.payload;
+  const texts = (result?.content ?? []).filter((b) => b.type === 'text').map((b) => b.text);
+  const parsed = texts.map((t) => {
+    try {
+      return JSON.parse(t);
+    } catch {
+      return t;
+    }
+  });
+  return parsed.length === 1 ? parsed[0] : parsed;
+}
+
+/**
+ * Pull one month: one call per mapping entry, at most `parallel` at a time. A failure stays
+ * with its figure and the rest go on. Only errors marked retryable are retried, once, after a
+ * short wait. call(server, tool, input) is mcp.callTool; sleep(ms) is injectable for tests.
+ * Resolves { values: [{ metric, value }], errors: [{ metric, server, tool, code, message }] }.
+ */
+async function pullMonth(call, entries, month, { sleep, parallel = 4 } = {}) {
+  const wait = sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
+  const values = [];
+  const errors = [];
+  const one = async (e) => {
+    const input = fillInput(e.input ?? {}, month);
+    let result;
+    try {
+      result = await call(e.server, e.tool, input);
+    } catch (err) {
+      if (!err?.retryable) throw err;
+      await wait(Math.min(err.retryAfterMs ?? 500 + Math.random() * 1000, 60000));
+      result = await call(e.server, e.tool, input);
+    }
+    return aggregate(readPath(payloadOf(result), e.path), e.aggregate);
+  };
+  const queue = [...entries];
+  const worker = async () => {
+    for (let e = queue.shift(); e; e = queue.shift()) {
+      try {
+        values.push({ metric: e.metric, value: await one(e) });
+      } catch (err) {
+        errors.push({
+          metric: e.metric,
+          server: e.server,
+          tool: e.tool,
+          code: err?.code ?? 'upstream_error',
+          message: String(err?.message ?? err ?? ''),
+        });
+      }
+    }
+  };
+  await Promise.all(
+    Array.from({ length: Math.max(1, Math.min(parallel, entries.length)) }, worker)
+  );
+  return { values, errors };
+}
+
+/**
+ * A month's documents with new figures written over the stored ones. Every figure the pull
+ * didn't touch, and whether the month is closed, stay as they were.
+ */
+function mergeMonth(stored, storedCosts, values, structure, drivers, fetchedAt) {
+  const docs = {
+    actuals: structuredClone(stored ?? { closed: false }),
+    costs: structuredClone(storedCosts ?? {}),
+  };
+  delete docs.actuals.costs;
+  for (const { metric, value } of values) {
+    const target = figureTarget(metric, structure, drivers);
+    if (!target.error) setFigure(docs, target, value);
+  }
+  if (fetchedAt) docs.actuals.fetched_at = fetchedAt;
+  return docs;
+}
+
+/**
+ * The page's capability declaration for a mapping: the connectors and tools it calls, beside
+ * the database, user and downloads the dashboard always uses. setup declares this.
+ */
+function capabilitiesFor(mapping) {
+  const byServer = new Map();
+  for (const e of mapping?.entries ?? []) {
+    if (!byServer.has(e.server)) byServer.set(e.server, new Set());
+    byServer.get(e.server).add(e.tool);
+  }
+  const caps = {
+    db: {
+      rules: [
+        { path: 'model', read: 'view', write: 'admin' },
+        { path: 'versions', read: 'view', write: 'admin' },
+      ],
+    },
+    user: { scopes: ['profile'] },
+    downloads: {},
+  };
+  if (byServer.size)
+    caps.mcp = {
+      servers: [...byServer]
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([server, tools]) => ({ server, tools: [...tools].sort() })),
+    };
+  return caps;
 }
 
 const SAMPLE = {"structure":{"version":1,"business_model":"subscription","product":"web","currency":"EUR","period":{"start":"2026-07","end":"2027-06"},"funnel":{"type":"web","steps":[{"id":"visit","label":"Visit","event":"session_start"},{"id":"signup","label":"Signup","event":"sign_up"},{"id":"active","label":"Active","event":"first_project"},{"id":"paid","label":"Paid","event":"purchase"}]},"channels":[{"id":"search","name":"Paid search","driver":"media_budget"},{"id":"social","name":"Paid social","driver":"media_budget"},{"id":"affiliates","name":"Affiliates","driver":"partner_count"},{"id":"seo","name":"SEO","driver":"traffic"},{"id":"referral","name":"Referral","driver":"existing_base"}],"cost_lines":[{"id":"agency","name":"Search agency","channel":"search","category":"agencies","source":"manual"},{"id":"creative","name":"Ad creative","channel":"social","category":"content","source":"manual"},{"id":"articles","name":"SEO articles","channel":"seo","category":"content","source":"manual"},{"id":"tools","name":"Marketing tools","channel":"shared","category":"tools","source":"manual","allocation":{"type":"media_share"}},{"id":"team","name":"Growth team","channel":"shared","category":"team","source":"manual","allocation":{"type":"fixed","shares":{"search":0.3,"social":0.3,"affiliates":0.1,"seo":0.2,"referral":0.1}}},{"id":"hosting","name":"Hosting and support","channel":"shared","category":"cogs","source":"manual"}],"ltv_horizon":36,"attribution":{"first_touch":false},"task_tool":"Linear"},"versions":[{"number":1,"name":"Budget FY27","note":"Approved at the July planning review.","author":"Owner","date":"2026-07-01","assumptions":{"start":{"paid":4000,"mrr":156000},"global":{"churn":0.04,"arpu_new":39,"expansion_rate":0.01,"contraction_rate":0.004,"cogs_pct":0.18},"channels":{"search":{"inputs":{"budget":20000,"cpc":1.6},"rates":{"signup":0.06,"active":0.5,"paid":0.2},"lags":{"paid":[0.6,0.3,0.1]}},"social":{"inputs":{"budget":15000,"cpc":0.9},"rates":{"signup":0.03,"active":0.4,"paid":0.15},"lags":{"paid":[0.6,0.3,0.1]}},"affiliates":{"inputs":{"partners":40,"visits_per_partner":120,"commission_rate":0.3},"rates":{"signup":0.05,"active":0.5,"paid":0.25},"lags":{"paid":[0.6,0.3,0.1]}},"seo":{"inputs":{"sessions":[30000,30500,31000,32000,33000,34000,35000,36000,37000,38000,39000,40000]},"rates":{"signup":0.02,"active":0.45,"paid":0.12},"lags":{"paid":[0.6,0.3,0.1]}},"referral":{"inputs":{"referral_rate":0.004,"reward_per_referral":20},"rates":{"signup":0.6,"active":0.7,"paid":0.5}}},"costs":{"agency":3000,"creative":2500,"articles":4000,"tools":1500,"team":18000,"hosting":5000}},"initiatives":[{"id":"search_bidding","name":"Move search to target-CPA bidding","driver":"channels.search.inputs.cpc","change":{"type":"relative","value":-0.1},"start":"2026-09","ramp":2,"confidence":"high","status":"shipped","owner":"Growth"}]},{"number":2,"name":"Budget FY27, Q2 revision","note":"More paid social from November; search CPC up after Q1.","author":"Owner","date":"2026-10-05","assumptions":{"start":{"paid":4000,"mrr":156000},"global":{"churn":0.04,"arpu_new":39,"expansion_rate":0.01,"contraction_rate":0.004,"cogs_pct":0.18},"channels":{"search":{"inputs":{"budget":20000,"cpc":1.75},"rates":{"signup":0.06,"active":0.5,"paid":0.2},"lags":{"paid":[0.6,0.3,0.1]}},"social":{"inputs":{"budget":[15000,15000,15000,15000,18000,18000,18000,18000,18000,18000,18000,18000],"cpc":0.9},"rates":{"signup":0.03,"active":0.4,"paid":0.15},"lags":{"paid":[0.6,0.3,0.1]}},"affiliates":{"inputs":{"partners":40,"visits_per_partner":120,"commission_rate":0.3},"rates":{"signup":0.05,"active":0.5,"paid":0.25},"lags":{"paid":[0.6,0.3,0.1]}},"seo":{"inputs":{"sessions":[30000,30500,31000,32000,33000,34000,35000,36000,37000,38000,39000,40000]},"rates":{"signup":0.02,"active":0.45,"paid":0.12},"lags":{"paid":[0.6,0.3,0.1]}},"referral":{"inputs":{"referral_rate":0.004,"reward_per_referral":20},"rates":{"signup":0.6,"active":0.7,"paid":0.5}}},"costs":{"agency":3000,"creative":2500,"articles":4000,"tools":1500,"team":18000,"hosting":5000}},"initiatives":[{"id":"search_bidding","name":"Move search to target-CPA bidding","driver":"channels.search.inputs.cpc","change":{"type":"relative","value":-0.1},"start":"2026-09","ramp":2,"confidence":"high","status":"shipped","owner":"Growth"}]}],"initiatives":[{"id":"search_bidding","name":"Move search to target-CPA bidding","driver":"channels.search.inputs.cpc","change":{"type":"relative","value":-0.1},"start":"2026-09","ramp":2,"confidence":"high","status":"shipped","owner":"Growth"},{"id":"onboarding","name":"Onboarding redesign","driver":"channels.search.rates.signup","change":{"type":"absolute","value":0.07,"from":0.06},"start":"2027-01","ramp":2,"confidence":"medium","status":"in_progress","owner":"Product","link":"https://linear.app/example/issue/GRO-12"},{"id":"landing_tests","name":"Landing page tests","driver":"channels.search.rates.signup","change":{"type":"relative","value":0.05},"start":"2027-02","ramp":1,"confidence":"low","status":"planned","owner":"Growth"},{"id":"partner_push","name":"Recruit 15 more affiliates","driver":"channels.affiliates.inputs.partners","change":{"type":"absolute","value":55,"from":40},"start":"2027-01","ramp":3,"confidence":"medium","status":"planned","owner":"Partnerships"},{"id":"annual_plans","name":"Annual plan discount","driver":"global.churn","change":{"type":"relative","value":-0.15},"start":"2027-03","ramp":2,"confidence":"low","status":"idea"}],"scenarios":{"more_social":{"name":"Paid social +30% from March","base":2,"overrides":{"channels.social.inputs.budget":[15000,15000,15000,15000,18000,18000,18000,18000,23400,23400,23400,23400]},"initiatives":{"annual_plans":{"include":true}}}},"actuals":{"2026-07":{"closed":true,"fetched_at":"2026-08-02T08:00:00Z","channels":{"search":{"inputs":{"budget":20550,"cpc":1.66},"steps":{"visit":11500,"signup":826,"active":356,"paid":42},"cohort":{"signup":826,"active":363,"paid":45}},"social":{"inputs":{"budget":15332,"cpc":0.91},"steps":{"visit":16211,"signup":530,"active":212,"paid":18},"cohort":{"signup":530,"active":216,"paid":19}},"affiliates":{"inputs":{"partners":41,"visits_per_partner":114,"commission_rate":0.3066},"steps":{"visit":5043,"signup":225,"active":116,"paid":19}},"seo":{"inputs":{"sessions":30047},"steps":{"visit":29846,"signup":661,"active":290,"paid":18}},"referral":{"inputs":{"referral_rate":0.0042,"reward_per_referral":21},"steps":{"visit":17,"signup":10,"active":7,"paid":3}}},"global":{"new_paid":100,"churned_paid":164,"paid_end":3936,"new_mrr":3836,"expansion":1947,"contraction":582,"churned_mrr":6242,"mrr_end":154959,"revenue":154959},"costs":{"agency":3000,"creative":2298,"articles":4000,"tools":1489,"team":18000,"hosting":5093}},"2026-08":{"closed":true,"fetched_at":"2026-09-02T08:00:00Z","channels":{"search":{"inputs":{"budget":18941,"cpc":1.66},"steps":{"visit":13375,"signup":760,"active":396,"paid":74},"cohort":{"signup":760,"active":404,"paid":80}},"social":{"inputs":{"budget":15736,"cpc":0.85},"steps":{"visit":16828,"signup":501,"active":196,"paid":25},"cohort":{"signup":501,"active":200,"paid":27}},"affiliates":{"inputs":{"partners":40,"visits_per_partner":115,"commission_rate":0.2966},"steps":{"visit":4697,"signup":231,"active":125,"paid":30}},"seo":{"inputs":{"sessions":30616},"steps":{"visit":29444,"signup":590,"active":269,"paid":28}},"referral":{"inputs":{"referral_rate":0.0042,"reward_per_referral":20},"steps":{"visit":16,"signup":9,"active":7,"paid":3}}},"global":{"new_paid":160,"churned_paid":170,"paid_end":3926,"new_mrr":6250,"expansion":1708,"contraction":667,"churned_mrr":7249,"mrr_end":155001,"revenue":155001},"costs":{"agency":3000,"creative":2397,"articles":4000,"tools":1531,"team":18000,"hosting":5071}},"2026-09":{"closed":true,"fetched_at":"2026-10-02T08:00:00Z","channels":{"search":{"inputs":{"budget":20707,"cpc":1.46},"steps":{"visit":12674,"signup":723,"active":360,"paid":73},"cohort":{"signup":723,"active":367,"paid":79}},"social":{"inputs":{"budget":14376,"cpc":0.85},"steps":{"visit":15630,"signup":538,"active":180,"paid":29},"cohort":{"signup":538,"active":184,"paid":31}},"affiliates":{"inputs":{"partners":40,"visits_per_partner":121,"commission_rate":0.287},"steps":{"visit":5181,"signup":224,"active":124,"paid":27}},"seo":{"inputs":{"sessions":32517},"steps":{"visit":33092,"signup":677,"active":305,"paid":36}},"referral":{"inputs":{"referral_rate":0.0038,"reward_per_referral":19},"steps":{"visit":16,"signup":9,"active":6,"paid":3}}},"global":{"new_paid":168,"churned_paid":169,"paid_end":3925,"new_mrr":6376,"expansion":1869,"contraction":617,"churned_mrr":6915,"mrr_end":155714,"revenue":155714},"costs":{"agency":3000,"creative":2238,"articles":4000,"tools":1557,"team":18000,"hosting":5062}},"2026-10":{"closed":true,"fetched_at":"2026-11-02T08:00:00Z","channels":{"search":{"inputs":{"budget":18807,"cpc":1.44},"steps":{"visit":12248,"signup":821,"active":341,"paid":75},"cohort":{"signup":821,"active":348,"paid":81}},"social":{"inputs":{"budget":14439,"cpc":0.95},"steps":{"visit":17032,"signup":551,"active":177,"paid":33},"cohort":{"signup":551,"active":181,"paid":36}},"affiliates":{"inputs":{"partners":39,"visits_per_partner":121,"commission_rate":0.2839},"steps":{"visit":4850,"signup":250,"active":113,"paid":28}},"seo":{"inputs":{"sessions":30206},"steps":{"visit":33379,"signup":671,"active":303,"paid":34}},"referral":{"inputs":{"referral_rate":0.0042,"reward_per_referral":19},"steps":{"visit":15,"signup":10,"active":6,"paid":3}}},"global":{"new_paid":173,"churned_paid":177,"paid_end":3921,"new_mrr":6991,"expansion":2050,"contraction":736,"churned_mrr":7050,"mrr_end":156969,"revenue":156969},"costs":{"agency":3000,"creative":2420,"articles":4000,"tools":1462,"team":20500,"hosting":5318}},"2026-11":{"closed":true,"fetched_at":"2026-12-02T08:00:00Z","channels":{"search":{"inputs":{"budget":20929,"cpc":1.42},"steps":{"visit":13264,"signup":732,"active":351,"paid":73},"cohort":{"signup":732,"active":358,"paid":79}},"social":{"inputs":{"budget":15405,"cpc":0.89},"steps":{"visit":16271,"signup":515,"active":211,"paid":29},"cohort":{"signup":515,"active":215,"paid":31}},"affiliates":{"inputs":{"partners":41,"visits_per_partner":125,"commission_rate":0.3151},"steps":{"visit":4569,"signup":229,"active":134,"paid":34}},"seo":{"inputs":{"sessions":33227},"steps":{"visit":31414,"signup":683,"active":271,"paid":35}},"referral":{"inputs":{"referral_rate":0.004,"reward_per_referral":19},"steps":{"visit":17,"signup":11,"active":7,"paid":3}}},"global":{"new_paid":174,"churned_paid":170,"paid_end":3925,"new_mrr":6801,"expansion":1769,"contraction":630,"churned_mrr":7097,"mrr_end":157812,"revenue":157812},"costs":{"agency":3000,"creative":2362,"articles":4000,"tools":1538,"team":20500,"hosting":4954}},"2026-12":{"closed":false,"fetched_at":"2026-12-16T08:00:00Z","channels":{"search":{"inputs":{"budget":10400}}}}}};
@@ -3027,11 +3363,35 @@ function createStore(db, { onChange = () => {}, onError = () => {} } = {}) {
             .join('')}</tr>`
       )
       .join('');
+    const canPull = !refreshBlocked();
+    const entries = mappedEntries();
+    const lastErr = new Map((lastRefresh?.errors ?? []).map((e) => [e.metric, e]));
+    const sourceRows = entries
+      .map((e) => {
+        const err = lastErr.get(e.metric);
+        const last = !lastRefresh
+          ? '–'
+          : err
+            ? `${monthName(err.month, true)}: ${connectorText(err)}`
+            : 'Read';
+        return `<tr><td><code>${esc(e.metric)}</code></td><td>${esc(e.server)}</td><td><code>${esc(e.tool)}</code></td><td>${e.verified ? 'Yes' : 'No'}</td><td${err ? ' class="bad"' : ''}>${esc(last)}</td></tr>`;
+      })
+      .join('');
+    const mapped = new Set(entries.map((e) => e.metric));
+    const unmapped = GLOBAL_FIGURES.filter((f) => !mapped.has(`global.${f}`));
+    const sources =
+      mode === 'sample'
+        ? '<p class="muted">Sample data has no connectors. In your own dashboard, /budget:setup maps each figure to a connector tool and checks it with a test call.</p>'
+        : `<p class="muted">Refresh pulls the open months and the last closed month. ${esc(refreshBlocked() ?? 'Each figure below is read from your own connectors.')}</p>
+        ${sourceRows ? `<div class="scroll"><table class="plain text"><thead><tr><th>Figure</th><th>Connector</th><th>Tool</th><th>Checked at setup</th><th>Last refresh</th></tr></thead><tbody>${sourceRows}</tbody></table></div>` : ''}
+        ${lastRefresh ? `<p class="note">Last refresh in this view: ${esc(new Date(lastRefresh.at).toLocaleString())}, ${esc(String(lastRefresh.values))} figures read, ${esc(String(lastRefresh.errors.length))} failed.</p>` : ''}
+        ${unmapped.length ? `<p class="note">No connector for ${esc(unmapped.join(', '))}. Paste them as CSV below.</p>` : ''}`;
+
     const monthRows = M.months
       .map((m) => {
         const a = data.actuals[m];
         const status = a?.closed ? 'Closed' : a ? 'Open, partial actuals' : 'No actuals';
-        return `<tr><td>${esc(monthName(m, true))}</td><td style="text-align:left">${esc(status)}</td><td style="text-align:left">${esc(a?.fetched_at ? new Date(a.fetched_at).toLocaleString() : '–')}</td><td>${a ? `<button type="button" data-close="${esc(m)}">${a.closed ? 'Reopen' : 'Close'}</button>` : ''}</td></tr>`;
+        return `<tr><td>${esc(monthName(m, true))}</td><td style="text-align:left">${esc(status)}</td><td style="text-align:left">${esc(a?.fetched_at ? new Date(a.fetched_at).toLocaleString() : '–')}</td><td>${a ? `<button type="button" data-close="${esc(m)}">${a.closed ? 'Reopen' : 'Close'}</button>` : ''}${a?.closed && canPull ? ` <button type="button" data-pull="${esc(m)}" title="Closed months are only pulled again on request.">Pull again</button>` : ''}</td></tr>`;
       })
       .join('');
 
@@ -3073,13 +3433,15 @@ function createStore(db, { onChange = () => {}, onError = () => {} } = {}) {
 
       <div class="panel"><h3>Months</h3>
         <p class="muted">Close a month once its actuals are final. Closed months replace the forecast with actuals.</p>
-        <div class="scroll"><table class="plain"><thead><tr><th>Month</th><th>Status</th><th>Last refreshed</th><th></th></tr></thead><tbody>${monthRows}</tbody></table></div>
+        <div class="scroll"><table class="plain"><thead><tr><th>Month</th><th style="text-align:left">Status</th><th style="text-align:left">Last refreshed</th><th></th></tr></thead><tbody>${monthRows}</tbody></table></div>
       </div>
 
+      <div class="panel"><h3>Data sources</h3>${sources}</div>
+
       <div class="panel"><h3>Paste actuals as CSV</h3>
-        <p class="muted">One figure a line: <code>month,figure,value</code>. For example <code>2026-11,global.mrr_end,74200</code> or <code>2026-11,channels.search.steps.paid,71</code>.</p>
-        <textarea id="csv" aria-label="Actuals as CSV"></textarea>
-        <div class="row-actions"><button type="button" id="csv-apply">Add these actuals</button><span id="csv-result" class="note" role="status"></span></div>
+        <p class="muted">One figure a line: <code>month,figure,value</code>, separated by commas, semicolons or tabs. A line for a figure already there replaces it. For example <code>2026-11,global.mrr_end,74200</code> or <code>2026-11,channels.search.steps.paid,71</code>.</p>
+        <textarea id="csv" aria-label="Actuals as CSV">${esc(csv.left)}</textarea>
+        <div class="row-actions"><button type="button" id="csv-apply">Add these actuals</button><span class="note" role="status">${esc(csv.note)}</span></div>
       </div>
 
       <div class="panel"><h3>Export</h3>
@@ -3105,33 +3467,120 @@ function createStore(db, { onChange = () => {}, onError = () => {} } = {}) {
     save('draft', data.draft);
   }
 
-  /** Apply `month,figure,value` lines to the actuals. Returns [applied, refused lines]. */
+  /** The CSV box's leftover lines and the last result, kept across re-renders. */
+  const csv = { left: '', note: '' };
+
+  /** Apply `month,figure,value` lines to the actuals. Returns { applied, refused }. */
   function applyCsv(text) {
-    let applied = 0;
-    const refused = [];
-    const allowed =
-      /^(global\.[a-z_]+|costs\.[a-z0-9_]+|channels\.[a-z0-9_]+\.(inputs|steps|cohort)\.[a-z0-9_]+|channels\.[a-z0-9_]+\.driver_cost)$/;
-    for (const line of text.split(/\r?\n/)) {
-      if (!line.trim() || /^month\s*,/i.test(line)) continue;
-      const [month, figure, value] = line.split(',').map((s) => s.trim());
-      const v = Number(value);
-      if (
-        !/^\d{4}-(0[1-9]|1[0-2])$/.test(month) ||
-        !allowed.test(figure ?? '') ||
-        !Number.isFinite(v)
-      ) {
-        refused.push(line);
-        continue;
+    const { rows, refused } = parseCsv(text, data.structure, DRIVERS);
+    const byMonth = {};
+    for (const r of rows) (byMonth[r.month] ??= []).push(r);
+    for (const [month, values] of Object.entries(byMonth)) storeMonth(month, values, null);
+    return { applied: rows.length, refused };
+  }
+
+  /** Merge figures into one month, keep the page's copy in step, and save both documents. */
+  function storeMonth(month, values, fetchedAt) {
+    const { costs: had, ...stored } = data.actuals[month] ?? { closed: false };
+    const merged = mergeMonth(stored, had, values, data.structure, DRIVERS, fetchedAt);
+    data.actuals[month] = { ...merged.actuals, costs: merged.costs };
+    save('actuals', month, merged.actuals);
+    if (values.some((v) => v.metric.startsWith('costs.'))) save('costs', month, merged.costs);
+  }
+
+  // ---------------------------------------------------------------- connectors
+
+  /**
+   * What each connector error means for the viewer, by the runtime's code. Never one
+   * generic banner: each code says what to do about it.
+   */
+  const CONNECTOR_COPY = {
+    needs_reauth: (s) => `Reconnect ${s} in claude.ai Settings, Connectors, then refresh again.`,
+    server_not_connected: (s) =>
+      `${s} isn’t connected for you. Connect it in claude.ai Settings, Connectors.`,
+    selection_required: (s) => `Choose which ${s} account to use, then refresh again.`,
+    server_unavailable: (s) => `${s} didn’t answer. Try again in a few minutes.`,
+    not_in_manifest: (s) =>
+      `This dashboard isn’t allowed to call that ${s} tool. Ask Claude to run /budget:setup again.`,
+    blocked_by_policy: (s) => `Your organization doesn’t allow ${s} here.`,
+    approval_required: (s) => `Allow this dashboard to use ${s} when asked, then refresh again.`,
+    not_granted: (s) => `This dashboard wasn’t given access to ${s}.`,
+    capability_disabled: () => 'Connectors are turned off for this dashboard.',
+    response_too_large: (s) =>
+      `${s} sent too much for one month. Ask Claude to narrow the query in /budget:setup.`,
+    tool_error: (s, m) => `${s} refused the request${m ? `: ${m}` : '.'}`,
+    empty: (s) => `${s} returned nothing at the mapped path.`,
+    not_number: (s) => `${s} returned something that isn’t a number.`,
+  };
+  const connectorText = (e) =>
+    (CONNECTOR_COPY[e.code] ?? ((s) => `${s} failed (${e.code}).`))(
+      e.server,
+      e.message?.slice(0, 160)
+    );
+
+  /** The viewer's connectors, when this page may call them. */
+  let mcp = null;
+  let refreshing = false;
+  /** The last refresh in this view: { at, months, values, errors }. Not saved. */
+  let lastRefresh = null;
+
+  const mappedEntries = () => (mode === 'live' ? (store.data.mapping?.entries ?? []) : []);
+  const thisMonth = () => new Date().toISOString().slice(0, 7);
+
+  /** Why Refresh can't run here, or null when it can. */
+  function refreshBlocked() {
+    if (mode === 'sample') return 'Sample data has no connectors to refresh from.';
+    if (mode !== 'live') return 'The budget isn’t loaded.';
+    if (refreshing) return 'Refreshing…';
+    if (store.readOnly()) return 'You can view this dashboard but not change it.';
+    if (!mappedEntries().length)
+      return 'No connector is mapped yet. Ask Claude to run /budget:setup to map one.';
+    if (!mcp)
+      return 'Connectors aren’t available in this view. Open the dashboard on claude.ai, signed in.';
+    return null;
+  }
+
+  function refreshButton() {
+    const why = refreshBlocked();
+    $('c-refresh').disabled = Boolean(why);
+    $('c-refresh').title =
+      why ?? 'Pull the open months and the last closed month from your connectors.';
+    $('c-refresh').textContent = refreshing ? 'Refreshing…' : 'Refresh actuals';
+  }
+
+  /**
+   * Pull figures from the connectors and save them, month by month. `only` names months to
+   * pull, closed or not; without it, the open months so far and the last closed month.
+   */
+  async function refreshActuals(only = null) {
+    if (refreshBlocked()) return;
+    const months = refreshMonths(M.months, data.actuals, thisMonth(), only);
+    if (!months.length) return message('No month of the budget has started yet.');
+    refreshing = true;
+    refreshButton();
+    const call = (server, tool, input) => mcp.callTool(server, tool, input);
+    const entries = mappedEntries();
+    const run = { at: new Date().toISOString(), months, values: 0, errors: [] };
+    try {
+      for (const month of months) {
+        const { values, errors } = await pullMonth(call, entries, month);
+        run.errors.push(...errors.map((e) => ({ ...e, month })));
+        run.values += values.length;
+        if (values.length) storeMonth(month, values, run.at);
       }
-      const doc = (data.actuals[month] ??= { closed: false });
-      const keys = figure.split('.');
-      const leaf = keys.pop();
-      keys.reduce((o, k) => (o[k] ??= {}), doc)[leaf] = v;
-      if (keys[0] === 'costs') save('costs', month, doc.costs);
-      else save('actuals', month, doc);
-      applied++;
+    } finally {
+      refreshing = false;
+      lastRefresh = run;
     }
-    return [applied, refused];
+    const failed = new Map();
+    for (const e of run.errors) failed.set(`${e.server}|${e.code}`, e);
+    const what = `${run.values} figure${run.values === 1 ? '' : 's'} refreshed over ${months.length} month${months.length === 1 ? '' : 's'}.`;
+    message(
+      failed.size
+        ? `${what} ${run.errors.length} could not be read. ${[...failed.values()].slice(0, 3).map(connectorText).join(' ')} Details are in Settings, Data sources.`
+        : what
+    );
+    refresh();
   }
 
   // ---------------------------------------------------------------- persistence
@@ -3347,10 +3796,21 @@ function createStore(db, { onChange = () => {}, onError = () => {} } = {}) {
       return refresh();
     }
     if (t.id === 'csv-apply') {
-      const [n, refused] = applyCsv($('csv').value);
-      refresh();
-      $('csv-result').textContent =
-        `${n} figure${n === 1 ? '' : 's'} added.${refused.length ? ` ${refused.length} line${refused.length === 1 ? '' : 's'} not understood: ${refused.slice(0, 3).join(' | ')}` : ''}`;
+      const { applied, refused } = applyCsv($('csv').value);
+      // Kept across the re-render the save triggers: the refused lines stay in the box to fix.
+      csv.left = refused.map((r) => r.line).join('\n');
+      csv.note = `${applied} figure${applied === 1 ? '' : 's'} added.${
+        refused.length
+          ? ` ${refused.length} line${refused.length === 1 ? '' : 's'} refused and left in the box: ${refused
+              .slice(0, 3)
+              .map((r) => `“${r.line.slice(0, 60)}”, ${r.reason}`)
+              .join('; ')}${refused.length > 3 ? '; …' : ''}`
+          : ''
+      }`;
+      return refresh();
+    }
+    if (t.dataset.pull) {
+      refreshActuals([t.dataset.pull]);
       return;
     }
     if (t.dataset.dropScenario) {
@@ -3443,7 +3903,15 @@ function createStore(db, { onChange = () => {}, onError = () => {} } = {}) {
     }
   });
 
-  $('c-refresh').addEventListener('click', () => {});
+  $('c-refresh').addEventListener('click', () => refreshActuals());
+  // CSV is a first-class path for actuals, billing above all: one click from any tab.
+  $('c-paste').addEventListener('click', () => {
+    // pushState fires no hashchange, so the render below is the only one and keeps focus.
+    if (location.hash !== '#assumptions') history.pushState(null, '', '#assumptions');
+    route();
+    $('csv')?.scrollIntoView({ block: 'center' });
+    $('csv')?.focus();
+  });
   $('show-sample').addEventListener('click', showSample);
   addEventListener('hashchange', route);
 
@@ -3465,8 +3933,7 @@ function createStore(db, { onChange = () => {}, onError = () => {} } = {}) {
     document.body.classList.remove('waiting');
     $('screen').hidden = true;
     $('sample').hidden = false;
-    $('c-refresh').disabled = true;
-    $('c-refresh').title = 'Sample data has no connectors to refresh from.';
+    refreshButton();
     route();
   }
 
@@ -3513,8 +3980,7 @@ function createStore(db, { onChange = () => {}, onError = () => {} } = {}) {
     mode = 'live';
     document.body.classList.remove('waiting');
     $('screen').hidden = true;
-    $('c-refresh').disabled = true;
-    $('c-refresh').title = 'Refreshing from connectors arrives in the next release.';
+    refreshButton();
     route();
   }
   // Catch up once the viewer leaves the field. If focus moves to another control in the page,
@@ -3544,6 +4010,9 @@ function createStore(db, { onChange = () => {}, onError = () => {} } = {}) {
       }
     }
     $('readonly').hidden = !readOnly;
+    $('c-paste').disabled = readOnly;
+    $('c-paste').title = readOnly ? 'You can view this dashboard but not change it.' : '';
+    refreshButton();
     $('download-json')?.toggleAttribute('hidden', !downloads);
   }
 
@@ -3591,9 +4060,10 @@ function createStore(db, { onChange = () => {}, onError = () => {} } = {}) {
         true
       );
     }
-    [user, downloads] = await Promise.all([
+    [user, downloads, mcp] = await Promise.all([
       use('user').catch(() => null),
       use('downloads').catch(() => null),
+      use('mcp').catch(() => null),
     ]);
     canEdit = Boolean(await user?.canEdit?.().catch(() => false));
     const write = await user?.can?.('data.write').catch(() => null);

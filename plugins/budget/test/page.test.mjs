@@ -34,6 +34,11 @@ describe('dashboard.html', () => {
     assert.ok(script.includes(engine.replace(/^export /gm, '')));
   });
 
+  it('contains the actuals module verbatim, so refresh and CSV run the tested code', () => {
+    const actuals = readFileSync(join(PLUGIN, 'scripts', 'lib', 'actuals.mjs'), 'utf8');
+    assert.ok(script.includes(actuals.replace(/^export /gm, '')));
+  });
+
   it('loads nothing from another host', () => {
     assert.doesNotMatch(html, /<script[^>]+src=/i);
     assert.doesNotMatch(html, /<link[^>]+href=/i);

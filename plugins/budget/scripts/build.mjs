@@ -27,10 +27,12 @@ const json = (value) => JSON.stringify(value).replace(/</g, '\\u003c');
 
 export function assemble() {
   const engine = read('scripts', 'lib', 'engine.mjs').replace(/^export /gm, '');
+  const actuals = read('scripts', 'lib', 'actuals.mjs').replace(/^export /gm, '');
   const store = read('dashboard', 'store.js');
   const app = read('dashboard', 'app.js');
   for (const [name, text] of [
     ['engine.mjs', engine],
+    ['actuals.mjs', actuals],
     ['store.js', store],
     ['app.js', app],
   ]) {
@@ -40,6 +42,7 @@ export function assemble() {
   const logo = read('assets', 'arhaty-logo.svg').trim();
   const script = [
     engine,
+    actuals,
     `const SAMPLE = ${json(sample)};`,
     `const ARHATY_URL = ${json(ARHATY_URL)};`,
     `const LOGO_SVG = ${json(logo)};`,

@@ -1386,11 +1386,35 @@
             .join('')}</tr>`
       )
       .join('');
+    const canPull = !refreshBlocked();
+    const entries = mappedEntries();
+    const lastErr = new Map((lastRefresh?.errors ?? []).map((e) => [e.metric, e]));
+    const sourceRows = entries
+      .map((e) => {
+        const err = lastErr.get(e.metric);
+        const last = !lastRefresh
+          ? '–'
+          : err
+            ? `${monthName(err.month, true)}: ${connectorText(err)}`
+            : 'Read';
+        return `<tr><td><code>${esc(e.metric)}</code></td><td>${esc(e.server)}</td><td><code>${esc(e.tool)}</code></td><td>${e.verified ? 'Yes' : 'No'}</td><td${err ? ' class="bad"' : ''}>${esc(last)}</td></tr>`;
+      })
+      .join('');
+    const mapped = new Set(entries.map((e) => e.metric));
+    const unmapped = GLOBAL_FIGURES.filter((f) => !mapped.has(`global.${f}`));
+    const sources =
+      mode === 'sample'
+        ? '<p class="muted">Sample data has no connectors. In your own dashboard, /budget:setup maps each figure to a connector tool and checks it with a test call.</p>'
+        : `<p class="muted">Refresh pulls the open months and the last closed month. ${esc(refreshBlocked() ?? 'Each figure below is read from your own connectors.')}</p>
+        ${sourceRows ? `<div class="scroll"><table class="plain text"><thead><tr><th>Figure</th><th>Connector</th><th>Tool</th><th>Checked at setup</th><th>Last refresh</th></tr></thead><tbody>${sourceRows}</tbody></table></div>` : ''}
+        ${lastRefresh ? `<p class="note">Last refresh in this view: ${esc(new Date(lastRefresh.at).toLocaleString())}, ${esc(String(lastRefresh.values))} figures read, ${esc(String(lastRefresh.errors.length))} failed.</p>` : ''}
+        ${unmapped.length ? `<p class="note">No connector for ${esc(unmapped.join(', '))}. Paste them as CSV below.</p>` : ''}`;
+
     const monthRows = M.months
       .map((m) => {
         const a = data.actuals[m];
         const status = a?.closed ? 'Closed' : a ? 'Open, partial actuals' : 'No actuals';
-        return `<tr><td>${esc(monthName(m, true))}</td><td style="text-align:left">${esc(status)}</td><td style="text-align:left">${esc(a?.fetched_at ? new Date(a.fetched_at).toLocaleString() : '–')}</td><td>${a ? `<button type="button" data-close="${esc(m)}">${a.closed ? 'Reopen' : 'Close'}</button>` : ''}</td></tr>`;
+        return `<tr><td>${esc(monthName(m, true))}</td><td style="text-align:left">${esc(status)}</td><td style="text-align:left">${esc(a?.fetched_at ? new Date(a.fetched_at).toLocaleString() : '–')}</td><td>${a ? `<button type="button" data-close="${esc(m)}">${a.closed ? 'Reopen' : 'Close'}</button>` : ''}${a?.closed && canPull ? ` <button type="button" data-pull="${esc(m)}" title="Closed months are only pulled again on request.">Pull again</button>` : ''}</td></tr>`;
       })
       .join('');
 
@@ -1432,13 +1456,15 @@
 
       <div class="panel"><h3>Months</h3>
         <p class="muted">Close a month once its actuals are final. Closed months replace the forecast with actuals.</p>
-        <div class="scroll"><table class="plain"><thead><tr><th>Month</th><th>Status</th><th>Last refreshed</th><th></th></tr></thead><tbody>${monthRows}</tbody></table></div>
+        <div class="scroll"><table class="plain"><thead><tr><th>Month</th><th style="text-align:left">Status</th><th style="text-align:left">Last refreshed</th><th></th></tr></thead><tbody>${monthRows}</tbody></table></div>
       </div>
 
+      <div class="panel"><h3>Data sources</h3>${sources}</div>
+
       <div class="panel"><h3>Paste actuals as CSV</h3>
-        <p class="muted">One figure a line: <code>month,figure,value</code>. For example <code>2026-11,global.mrr_end,74200</code> or <code>2026-11,channels.search.steps.paid,71</code>.</p>
-        <textarea id="csv" aria-label="Actuals as CSV"></textarea>
-        <div class="row-actions"><button type="button" id="csv-apply">Add these actuals</button><span id="csv-result" class="note" role="status"></span></div>
+        <p class="muted">One figure a line: <code>month,figure,value</code>, separated by commas, semicolons or tabs. A line for a figure already there replaces it. For example <code>2026-11,global.mrr_end,74200</code> or <code>2026-11,channels.search.steps.paid,71</code>.</p>
+        <textarea id="csv" aria-label="Actuals as CSV">${esc(csv.left)}</textarea>
+        <div class="row-actions"><button type="button" id="csv-apply">Add these actuals</button><span class="note" role="status">${esc(csv.note)}</span></div>
       </div>
 
       <div class="panel"><h3>Export</h3>
@@ -1464,33 +1490,120 @@
     save('draft', data.draft);
   }
 
-  /** Apply `month,figure,value` lines to the actuals. Returns [applied, refused lines]. */
+  /** The CSV box's leftover lines and the last result, kept across re-renders. */
+  const csv = { left: '', note: '' };
+
+  /** Apply `month,figure,value` lines to the actuals. Returns { applied, refused }. */
   function applyCsv(text) {
-    let applied = 0;
-    const refused = [];
-    const allowed =
-      /^(global\.[a-z_]+|costs\.[a-z0-9_]+|channels\.[a-z0-9_]+\.(inputs|steps|cohort)\.[a-z0-9_]+|channels\.[a-z0-9_]+\.driver_cost)$/;
-    for (const line of text.split(/\r?\n/)) {
-      if (!line.trim() || /^month\s*,/i.test(line)) continue;
-      const [month, figure, value] = line.split(',').map((s) => s.trim());
-      const v = Number(value);
-      if (
-        !/^\d{4}-(0[1-9]|1[0-2])$/.test(month) ||
-        !allowed.test(figure ?? '') ||
-        !Number.isFinite(v)
-      ) {
-        refused.push(line);
-        continue;
+    const { rows, refused } = parseCsv(text, data.structure, DRIVERS);
+    const byMonth = {};
+    for (const r of rows) (byMonth[r.month] ??= []).push(r);
+    for (const [month, values] of Object.entries(byMonth)) storeMonth(month, values, null);
+    return { applied: rows.length, refused };
+  }
+
+  /** Merge figures into one month, keep the page's copy in step, and save both documents. */
+  function storeMonth(month, values, fetchedAt) {
+    const { costs: had, ...stored } = data.actuals[month] ?? { closed: false };
+    const merged = mergeMonth(stored, had, values, data.structure, DRIVERS, fetchedAt);
+    data.actuals[month] = { ...merged.actuals, costs: merged.costs };
+    save('actuals', month, merged.actuals);
+    if (values.some((v) => v.metric.startsWith('costs.'))) save('costs', month, merged.costs);
+  }
+
+  // ---------------------------------------------------------------- connectors
+
+  /**
+   * What each connector error means for the viewer, by the runtime's code. Never one
+   * generic banner: each code says what to do about it.
+   */
+  const CONNECTOR_COPY = {
+    needs_reauth: (s) => `Reconnect ${s} in claude.ai Settings, Connectors, then refresh again.`,
+    server_not_connected: (s) =>
+      `${s} isn’t connected for you. Connect it in claude.ai Settings, Connectors.`,
+    selection_required: (s) => `Choose which ${s} account to use, then refresh again.`,
+    server_unavailable: (s) => `${s} didn’t answer. Try again in a few minutes.`,
+    not_in_manifest: (s) =>
+      `This dashboard isn’t allowed to call that ${s} tool. Ask Claude to run /budget:setup again.`,
+    blocked_by_policy: (s) => `Your organization doesn’t allow ${s} here.`,
+    approval_required: (s) => `Allow this dashboard to use ${s} when asked, then refresh again.`,
+    not_granted: (s) => `This dashboard wasn’t given access to ${s}.`,
+    capability_disabled: () => 'Connectors are turned off for this dashboard.',
+    response_too_large: (s) =>
+      `${s} sent too much for one month. Ask Claude to narrow the query in /budget:setup.`,
+    tool_error: (s, m) => `${s} refused the request${m ? `: ${m}` : '.'}`,
+    empty: (s) => `${s} returned nothing at the mapped path.`,
+    not_number: (s) => `${s} returned something that isn’t a number.`,
+  };
+  const connectorText = (e) =>
+    (CONNECTOR_COPY[e.code] ?? ((s) => `${s} failed (${e.code}).`))(
+      e.server,
+      e.message?.slice(0, 160)
+    );
+
+  /** The viewer's connectors, when this page may call them. */
+  let mcp = null;
+  let refreshing = false;
+  /** The last refresh in this view: { at, months, values, errors }. Not saved. */
+  let lastRefresh = null;
+
+  const mappedEntries = () => (mode === 'live' ? (store.data.mapping?.entries ?? []) : []);
+  const thisMonth = () => new Date().toISOString().slice(0, 7);
+
+  /** Why Refresh can't run here, or null when it can. */
+  function refreshBlocked() {
+    if (mode === 'sample') return 'Sample data has no connectors to refresh from.';
+    if (mode !== 'live') return 'The budget isn’t loaded.';
+    if (refreshing) return 'Refreshing…';
+    if (store.readOnly()) return 'You can view this dashboard but not change it.';
+    if (!mappedEntries().length)
+      return 'No connector is mapped yet. Ask Claude to run /budget:setup to map one.';
+    if (!mcp)
+      return 'Connectors aren’t available in this view. Open the dashboard on claude.ai, signed in.';
+    return null;
+  }
+
+  function refreshButton() {
+    const why = refreshBlocked();
+    $('c-refresh').disabled = Boolean(why);
+    $('c-refresh').title =
+      why ?? 'Pull the open months and the last closed month from your connectors.';
+    $('c-refresh').textContent = refreshing ? 'Refreshing…' : 'Refresh actuals';
+  }
+
+  /**
+   * Pull figures from the connectors and save them, month by month. `only` names months to
+   * pull, closed or not; without it, the open months so far and the last closed month.
+   */
+  async function refreshActuals(only = null) {
+    if (refreshBlocked()) return;
+    const months = refreshMonths(M.months, data.actuals, thisMonth(), only);
+    if (!months.length) return message('No month of the budget has started yet.');
+    refreshing = true;
+    refreshButton();
+    const call = (server, tool, input) => mcp.callTool(server, tool, input);
+    const entries = mappedEntries();
+    const run = { at: new Date().toISOString(), months, values: 0, errors: [] };
+    try {
+      for (const month of months) {
+        const { values, errors } = await pullMonth(call, entries, month);
+        run.errors.push(...errors.map((e) => ({ ...e, month })));
+        run.values += values.length;
+        if (values.length) storeMonth(month, values, run.at);
       }
-      const doc = (data.actuals[month] ??= { closed: false });
-      const keys = figure.split('.');
-      const leaf = keys.pop();
-      keys.reduce((o, k) => (o[k] ??= {}), doc)[leaf] = v;
-      if (keys[0] === 'costs') save('costs', month, doc.costs);
-      else save('actuals', month, doc);
-      applied++;
+    } finally {
+      refreshing = false;
+      lastRefresh = run;
     }
-    return [applied, refused];
+    const failed = new Map();
+    for (const e of run.errors) failed.set(`${e.server}|${e.code}`, e);
+    const what = `${run.values} figure${run.values === 1 ? '' : 's'} refreshed over ${months.length} month${months.length === 1 ? '' : 's'}.`;
+    message(
+      failed.size
+        ? `${what} ${run.errors.length} could not be read. ${[...failed.values()].slice(0, 3).map(connectorText).join(' ')} Details are in Settings, Data sources.`
+        : what
+    );
+    refresh();
   }
 
   // ---------------------------------------------------------------- persistence
@@ -1706,10 +1819,21 @@
       return refresh();
     }
     if (t.id === 'csv-apply') {
-      const [n, refused] = applyCsv($('csv').value);
-      refresh();
-      $('csv-result').textContent =
-        `${n} figure${n === 1 ? '' : 's'} added.${refused.length ? ` ${refused.length} line${refused.length === 1 ? '' : 's'} not understood: ${refused.slice(0, 3).join(' | ')}` : ''}`;
+      const { applied, refused } = applyCsv($('csv').value);
+      // Kept across the re-render the save triggers: the refused lines stay in the box to fix.
+      csv.left = refused.map((r) => r.line).join('\n');
+      csv.note = `${applied} figure${applied === 1 ? '' : 's'} added.${
+        refused.length
+          ? ` ${refused.length} line${refused.length === 1 ? '' : 's'} refused and left in the box: ${refused
+              .slice(0, 3)
+              .map((r) => `“${r.line.slice(0, 60)}”, ${r.reason}`)
+              .join('; ')}${refused.length > 3 ? '; …' : ''}`
+          : ''
+      }`;
+      return refresh();
+    }
+    if (t.dataset.pull) {
+      refreshActuals([t.dataset.pull]);
       return;
     }
     if (t.dataset.dropScenario) {
@@ -1802,7 +1926,15 @@
     }
   });
 
-  $('c-refresh').addEventListener('click', () => {});
+  $('c-refresh').addEventListener('click', () => refreshActuals());
+  // CSV is a first-class path for actuals, billing above all: one click from any tab.
+  $('c-paste').addEventListener('click', () => {
+    // pushState fires no hashchange, so the render below is the only one and keeps focus.
+    if (location.hash !== '#assumptions') history.pushState(null, '', '#assumptions');
+    route();
+    $('csv')?.scrollIntoView({ block: 'center' });
+    $('csv')?.focus();
+  });
   $('show-sample').addEventListener('click', showSample);
   addEventListener('hashchange', route);
 
@@ -1824,8 +1956,7 @@
     document.body.classList.remove('waiting');
     $('screen').hidden = true;
     $('sample').hidden = false;
-    $('c-refresh').disabled = true;
-    $('c-refresh').title = 'Sample data has no connectors to refresh from.';
+    refreshButton();
     route();
   }
 
@@ -1872,8 +2003,7 @@
     mode = 'live';
     document.body.classList.remove('waiting');
     $('screen').hidden = true;
-    $('c-refresh').disabled = true;
-    $('c-refresh').title = 'Refreshing from connectors arrives in the next release.';
+    refreshButton();
     route();
   }
   // Catch up once the viewer leaves the field. If focus moves to another control in the page,
@@ -1903,6 +2033,9 @@
       }
     }
     $('readonly').hidden = !readOnly;
+    $('c-paste').disabled = readOnly;
+    $('c-paste').title = readOnly ? 'You can view this dashboard but not change it.' : '';
+    refreshButton();
     $('download-json')?.toggleAttribute('hidden', !downloads);
   }
 
@@ -1950,9 +2083,10 @@
         true
       );
     }
-    [user, downloads] = await Promise.all([
+    [user, downloads, mcp] = await Promise.all([
       use('user').catch(() => null),
       use('downloads').catch(() => null),
+      use('mcp').catch(() => null),
     ]);
     canEdit = Boolean(await user?.canEdit?.().catch(() => false));
     const write = await user?.can?.('data.write').catch(() => null);
