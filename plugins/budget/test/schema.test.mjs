@@ -206,4 +206,12 @@ describe('other documents', () => {
     assert.deepEqual(lintDocument({ name: 'More budget', base: 1 }, 'scenario', schema), []);
     has(lintDocument({ name: 'No base' }, 'scenario', schema), 'missing base');
   });
+
+  it('checks a draft and a month of hand-entered costs', () => {
+    assert.deepEqual(lintDocument({ base: 1, assumptions: assumptions() }, 'draft', schema), []);
+    has(lintDocument({ assumptions: assumptions() }, 'draft', schema), 'missing base');
+    assert.deepEqual(lintDocument({ agency: 1200, tools: 0 }, 'costs_month', schema), []);
+    assert.ok(lintDocument({ agency: 'a lot' }, 'costs_month', schema).length > 0);
+    assert.ok(lintDocument({ agency: -5 }, 'costs_month', schema).length > 0);
+  });
 });

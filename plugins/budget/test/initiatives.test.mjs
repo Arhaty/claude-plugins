@@ -4,6 +4,7 @@ import { describe, it } from 'node:test';
 import {
   applyInitiatives,
   compute,
+  diffAssumptions,
   expectedVsObserved,
   isIncluded,
   lockVersion,
@@ -175,6 +176,23 @@ describe('versions', () => {
     }, TypeError);
   });
 
+  it('locks a scenario with the initiatives it includes and the estimates it changed', () => {
+    const idea = initiative({ id: 'idea', status: 'idea', ramp: 0 });
+    const planned = initiative({ id: 'planned', ramp: 0 });
+    const toggles = {
+      idea: { include: true, change: { type: 'relative', value: -0.5 } },
+      planned: { include: false },
+    };
+    const version = lockVersion(meta, assumptions(), [idea, planned], toggles);
+    assert.deepEqual(
+      version.initiatives.map((x) => x.id),
+      ['idea']
+    );
+    assert.equal(version.initiatives[0].change.value, -0.5);
+    assert.equal(version.initiatives[0].status, 'planned');
+    near(compute(structure(), version, 'budget').channels.search.top[2], 1000);
+  });
+
   it('budget uses the version’s initiatives; forecast uses the live list', () => {
     const version = lockVersion(meta, assumptions(), [initiative({ ramp: 0 })]);
     const live = [initiative({ ramp: 0, change: { type: 'relative', value: -0.5 } })];
@@ -190,6 +208,23 @@ describe('versions', () => {
     const baseline = compute(structure(), version, 'budget', { withInitiatives: false });
     assert.equal(baseline.channels.search.top[2], 500);
     assert.deepEqual(baseline.initiatives.applied, []);
+  });
+
+  it('keeps only what a draft changes as a scenario’s overrides', () => {
+    const base = assumptions();
+    const draft = assumptions();
+    draft.channels.search.inputs.budget = [2000, ...Array(11).fill(1000)];
+    draft.global.churn = 0.08;
+    const overrides = diffAssumptions(base, draft);
+    assert.deepEqual(Object.keys(overrides).sort(), [
+      'channels.search.inputs.budget',
+      'global.churn',
+    ]);
+    const version = lockVersion(meta, base, []);
+    const r = compute(structure(), version, 'budget', {
+      scenario: { name: 's', base: 1, overrides },
+    });
+    assert.deepEqual(r, compute(structure(), lockVersion(meta, draft, []), 'budget'));
   });
 
   it('applies a scenario’s overrides on top of its base version', () => {

@@ -460,6 +460,15 @@ td small {
   width: 100%;
   min-width: 110px;
 }
+.edit .scalar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.edit .scalar input {
+  width: 140px;
+  flex: none;
+}
 .edit input.wide {
   min-width: 220px;
 }
@@ -521,4 +530,23 @@ td small {
   * {
     transition: none !important;
   }
+}
+.message {
+  margin: 8px max(4vw, 16px) 0;
+  padding: 10px 14px;
+  border-radius: 6px;
+  background: light-dark(#fff0e0, #3a2614);
+  font-size: 15px;
+}
+.screen {
+  display: grid;
+  gap: 12px;
+  min-height: 50vh;
+  align-content: center;
+}
+body.waiting .controls,
+body.waiting .tabs,
+body.waiting main,
+body.waiting #basis-note {
+  display: none;
 }

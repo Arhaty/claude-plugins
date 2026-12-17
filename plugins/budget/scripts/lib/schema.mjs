@@ -61,6 +61,10 @@ export function schemaErrors(value, schema, root = schema, path = '') {
       const sub = schema.properties?.[key];
       if (sub) out.push(...schemaErrors(v, sub, root, path ? `${path}.${key}` : key));
       else if (schema.additionalProperties === false) out.push(`${at}: unknown key ${key}`);
+      else if (typeof schema.additionalProperties === 'object')
+        out.push(
+          ...schemaErrors(v, schema.additionalProperties, root, path ? `${path}.${key}` : key)
+        );
     }
   }
   return out;

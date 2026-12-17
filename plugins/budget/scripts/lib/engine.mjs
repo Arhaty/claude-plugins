@@ -527,19 +527,24 @@ export function unitEconomics(structure, assumptions, channels, global, costs, m
 
 /**
  * Lock a version: a deep, frozen copy of the assumptions with the initiatives included at the
- * moment of locking. Later edits to the live list never reach it.
+ * moment of locking. Later edits to the live list never reach it. `toggles` are a scenario's:
+ * locking a scenario keeps the initiatives it includes, with its changed estimates.
  */
-export function lockVersion({ number, name, note, author, date }, assumptions, initiatives) {
+export function lockVersion(
+  { number, name, note, author, date },
+  assumptions,
+  initiatives,
+  toggles = {}
+) {
+  const included = initiatives
+    .filter((x) => isIncluded(x, { toggles }))
+    .map((x) => {
+      const change = toggles[x.id]?.change ?? x.change;
+      // Frozen in, so it counts in this version whatever its status later says.
+      return { ...x, change, status: INCLUDED_STATUSES.includes(x.status) ? x.status : 'planned' };
+    });
   return deepFreeze(
-    structuredClone({
-      number,
-      name,
-      note,
-      author,
-      date,
-      assumptions,
-      initiatives: initiatives.filter((x) => isIncluded(x)),
-    })
+    structuredClone({ number, name, note, author, date, assumptions, initiatives: included })
   );
 }
 
@@ -549,6 +554,26 @@ function deepFreeze(value) {
     Object.freeze(value);
   }
   return value;
+}
+
+/**
+ * The overrides that turn `base` assumptions into `changed` ones: { path: value } for every
+ * number or array that differs, so a scenario stores only what it changes.
+ */
+export function diffAssumptions(base, changed, prefix = '') {
+  const out = {};
+  const keys = new Set([...Object.keys(base ?? {}), ...Object.keys(changed ?? {})]);
+  for (const key of keys) {
+    const path = prefix ? `${prefix}.${key}` : key;
+    const a = base?.[key];
+    const b = changed?.[key];
+    if (b === undefined) continue;
+    const leaf = typeof b !== 'object' || Array.isArray(b) || b === null;
+    if (leaf) {
+      if (JSON.stringify(a) !== JSON.stringify(b)) out[path] = b;
+    } else Object.assign(out, diffAssumptions(a, b, path));
+  }
+  return out;
 }
 
 /** A scenario's assumptions: its base version's, with its overrides set by driver path. */

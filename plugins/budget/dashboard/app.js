@@ -117,6 +117,7 @@
     data.actuals ??= {};
     data.versions.sort((a, b) => a.number - b.number);
     data.draft ??= structuredClone(data.versions.at(-1).assumptions);
+    data.initiatives.sort((a, b) => a.start.localeCompare(b.start) || a.name.localeCompare(b.name));
     const currency = data.structure.currency;
     money = new Intl.NumberFormat(undefined, {
       style: 'currency',
@@ -129,8 +130,10 @@
       notation: 'compact',
       maximumFractionDigits: 1,
     });
-    state.version ??= data.versions.at(-1).number;
-    state.versionB ??= data.versions[0].number;
+    const numbers = data.versions.map((v) => v.number);
+    if (!numbers.includes(state.version)) state.version = numbers.at(-1);
+    if (!numbers.includes(state.versionB)) state.versionB = numbers[0];
+    if (state.scenario && !data.scenarios[state.scenario]) state.scenario = '';
   }
 
   // ---------------------------------------------------------------- the model, computed
@@ -955,7 +958,23 @@
           <td>${sel('status', Object.keys(STATUS_LABEL), Object.values(STATUS_LABEL))}</td>
           <td><input data-k="${k}" data-f="owner" value="${esc(x.owner ?? '')}" aria-label="Owner"></td>
           <td>${x.link && /^https:\/\//.test(x.link) ? `<a href="${esc(x.link)}" target="_blank" rel="noopener">Task</a>` : '<span class="muted">–</span>'}</td>
-          <td>${isIncluded(x) ? esc(fmt.short(impact)) : '<span class="muted">not included</span>'}</td>
+          ${
+            M.scenario
+              ? `<td><select data-toggle="${esc(x.id)}" aria-label="In this scenario">${[
+                  ['default', 'By status'],
+                  ['include', 'Include'],
+                  ['exclude', 'Leave out'],
+                ]
+                  .map(([v, l]) => {
+                    const t = M.scenario.initiatives?.[x.id]?.include;
+                    const cur = t === undefined ? 'default' : t ? 'include' : 'exclude';
+                    return `<option value="${v}"${cur === v ? ' selected' : ''}>${l}</option>`;
+                  })
+                  .join('')}</select></td>`
+              : ''
+          }
+          <td>${isIncluded(x, { toggles: M.scenario?.initiatives }) ? esc(fmt.short(impact)) : '<span class="muted">not included</span>'}</td>
+          <td><button type="button" data-drop-init="${esc(x.id)}" aria-label="Delete ${esc(x.name)}">Delete</button></td>
         </tr>`;
       })
       .join('');
@@ -1020,7 +1039,7 @@
     el.innerHTML = `
       <div class="lede"><h2>Initiatives</h2>
       <p class="muted">Planned work and the driver it should move. The model works out the effect on users, revenue and margin. Planned, in progress and shipped initiatives count in the forecast; ideas and dropped ones don’t, unless a scenario includes them.</p></div>
-      <div class="scroll"><table class="edit plain"><thead><tr><th>Initiative</th><th>Driver</th><th>Change</th><th>Start</th><th>Ramp, months</th><th>Confidence</th><th>Status</th><th>Owner</th><th>Task</th><th>MRR by ${esc(monthName(M.months.at(-1)))}</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <div class="scroll"><table class="edit plain"><thead><tr><th>Initiative</th><th>Driver</th><th>Change</th><th>Start</th><th>Ramp, months</th><th>Confidence</th><th>Status</th><th>Owner</th><th>Task</th>${M.scenario ? '<th>In this scenario</th>' : ''}<th>MRR by ${esc(monthName(M.months.at(-1)))}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
       <div class="row-actions" style="margin:12px 0 32px"><button type="button" id="add-init">Add an initiative</button>
       <span class="note">To add one in plain words and create its task, ask Claude: “add an initiative to cut paid search CPC 10% from March”.</span></div>
       ${overlapList ? `<div class="panel"><h3>Overlapping estimates</h3><p class="muted">These drivers have more than one initiative in the same months. Their changes multiply: check they don’t count the same work twice.</p><ul>${overlapList}</ul></div>` : ''}
@@ -1074,8 +1093,8 @@
     const pct = RATE_LIKE.test(path);
     const show = (v) => (pct ? +(v * 100).toFixed(4) : v);
     if (!Array.isArray(value)) {
-      return `<input type="number" step="any" data-a="${esc(path)}" value="${esc(show(value ?? 0))}" aria-label="${esc(path)}"> ${pct ? '%' : ''}
-        <button type="button" data-vary="${esc(path)}">Vary by month</button>`;
+      return `<span class="scalar"><input type="number" step="any" data-a="${esc(path)}" value="${esc(show(value ?? 0))}" aria-label="${esc(path)}">${pct ? '<span class="muted">%</span>' : ''}
+        <button type="button" data-vary="${esc(path)}">Vary by month</button></span>`;
     }
     return `<div class="scroll"><table><tr>${M.months.map((m) => `<th>${esc(monthName(m))}</th>`).join('')}</tr><tr>${expand(
       value,
@@ -1095,7 +1114,13 @@
     const versions = data.versions
       .map(
         (v) =>
-          `<tr><td>v${esc(v.number)}</td><td>${esc(v.name)}</td><td>${esc(v.date)}</td><td style="white-space:normal;text-align:left">${esc(v.note ?? '')}</td><td>${esc(v.initiatives.length)}</td></tr>`
+          `<tr><td>v${esc(v.number)}</td><td>${esc(v.name)}</td><td>${esc(v.date)}</td><td><span data-user="${esc(v.author ?? '')}"></span></td><td style="white-space:normal;text-align:left">${esc(v.note ?? '')}</td><td>${esc(v.initiatives.length)}</td></tr>`
+      )
+      .join('');
+    const scenarioRows = Object.entries(data.scenarios)
+      .map(
+        ([id, sc]) =>
+          `<tr><td>${esc(sc.name)}</td><td>v${esc(sc.base)}</td><td>${esc(Object.keys(sc.overrides ?? {}).length)}</td><td>${esc(Object.keys(sc.initiatives ?? {}).length)}</td><td><button type="button" data-lock-scenario="${esc(id)}" data-admin>Lock as v${esc(next)}</button> <button type="button" data-drop-scenario="${esc(id)}">Delete</button></td></tr>`
       )
       .join('');
     const globals = Object.keys(GLOBAL_LABEL)
@@ -1154,11 +1179,20 @@
       <p class="muted">The assumptions here are a draft for the next version. Locked versions never change: saving the draft creates v${esc(next)}.</p></div>
 
       <div class="panel"><h3>Versions</h3>
-        <div class="scroll"><table class="plain"><thead><tr><th>Version</th><th>Name</th><th>Locked</th><th>Note</th><th>Initiatives</th></tr></thead><tbody>${versions}</tbody></table></div>
+        <div class="scroll"><table class="plain"><thead><tr><th>Version</th><th>Name</th><th>Locked</th><th>By</th><th>Note</th><th>Initiatives</th></tr></thead><tbody>${versions}</tbody></table></div>
         <form id="save-version" class="row-actions">
           <label>Name <input id="v-name" required value="${esc(`${versionOf(state.version).name}, v${next}`)}"></label>
           <label style="flex:1 1 260px">What changed <input id="v-note" required placeholder="Higher paid social budget from March"></label>
-          <button class="primary" type="submit">Lock as v${esc(next)}</button>
+          <button class="primary" type="submit" data-admin>Lock as v${esc(next)}</button>
+        </form>
+      </div>
+
+      <div class="panel"><h3>Scenarios</h3>
+        <p class="muted">A scenario is a what-if on a locked version: the draft’s changes, and initiatives included or left out. Pick one in the header to see it everywhere. It changes no version until you lock it.</p>
+        ${scenarioRows ? `<div class="scroll"><table class="plain"><thead><tr><th>Scenario</th><th>On</th><th>Changes</th><th>Initiatives</th><th></th></tr></thead><tbody>${scenarioRows}</tbody></table></div>` : ''}
+        <form id="save-scenario" class="row-actions">
+          <label style="flex:1 1 260px">Name <input id="s-name" required placeholder="Paid social +30% from March"></label>
+          <button type="submit">Save the draft as a scenario on v${esc(versionOf(state.version).number)}</button>
         </form>
       </div>
 
@@ -1189,7 +1223,7 @@
 
       <div class="panel"><h3>Export</h3>
         <p class="muted">The whole model as JSON: structure, versions, initiatives, scenarios and actuals.</p>
-        <div class="row-actions"><button type="button" id="copy-json">Copy as JSON</button><span id="copy-result" class="note" role="status"></span></div>
+        <div class="row-actions"><button type="button" id="download-json" hidden>Download JSON</button><button type="button" id="copy-json">Copy as JSON</button><span id="copy-result" class="note" role="status"></span></div>
       </div>`;
   }
 
@@ -1232,7 +1266,8 @@
       const keys = figure.split('.');
       const leaf = keys.pop();
       keys.reduce((o, k) => (o[k] ??= {}), doc)[leaf] = v;
-      save('actuals', month, doc);
+      if (keys[0] === 'costs') save('costs', month, doc.costs);
+      else save('actuals', month, doc);
       applied++;
     }
     return [applied, refused];
@@ -1240,8 +1275,64 @@
 
   // ---------------------------------------------------------------- persistence
 
-  /** Step 3 replaces this with the artifact database. In sample mode nothing is saved. */
-  function save() {}
+  /** live: the artifact database; sample: the invented model, nothing saved. */
+  let mode = 'loading';
+  let store = null;
+  let user = null;
+  let downloads = null;
+  let canEdit = false;
+  let draftTimer = null;
+
+  /** Send one change to the database. In sample mode nothing is saved. */
+  function save(kind, a, b) {
+    if (mode !== 'live') return;
+    if (kind === 'initiative') store.saveInitiative(a);
+    else if (kind === 'delete-initiative') store.deleteInitiative(a);
+    else if (kind === 'actuals') store.saveActuals(a, b);
+    else if (kind === 'costs') store.saveCosts(a, b ?? {});
+    else if (kind === 'scenario') store.saveScenario(a, b);
+    else if (kind === 'delete-scenario') store.deleteScenario(a);
+    else if (kind === 'draft') {
+      // A burst of edits is one write.
+      clearTimeout(draftTimer);
+      const draft = structuredClone(a);
+      draftTimer = setTimeout(() => store.saveDraft(draft, state.version), 600);
+    }
+  }
+
+  /** Lock assumptions as the next version: claimed in the database first when live. */
+  async function lockNext(name, note, assumptions, toggles) {
+    const number = data.versions.at(-1).number + 1;
+    const author = mode === 'live' ? ((await user?.id?.()) ?? '') : 'You';
+    const version = lockVersion(
+      { number, name, note, author, date: new Date().toLocaleDateString('en-CA') },
+      assumptions,
+      data.initiatives,
+      toggles
+    );
+    if (mode === 'live') {
+      const result = await store.lockVersion(JSON.parse(JSON.stringify(version)));
+      if (!result.ok) {
+        message(
+          result.reason === 'taken' || result.reason === 'busy'
+            ? `Someone else locked v${number} a moment ago. Your draft is still here: check their version, then lock again.`
+            : 'The version could not be saved. Your draft is still here.'
+        );
+        return false;
+      }
+    }
+    data.versions.push(version);
+    state.version = number;
+    state.scenario = '';
+    return true;
+  }
+
+  /** A short message at the top of the page, for errors the viewer should know about. */
+  function message(text) {
+    const el = $('message');
+    el.textContent = text;
+    el.hidden = !text;
+  }
 
   // ---------------------------------------------------------------- controls and routing
 
@@ -1301,6 +1392,7 @@
     charts.clear();
     hideTip();
     RENDER[state.tab]();
+    gate();
     window.claude?.hot?.snapshot?.(() => ({ state }));
   }
 
@@ -1333,8 +1425,21 @@
       doc.costs ??= {};
       if (t.value === '') delete doc.costs[t.dataset.cost];
       else if (Number.isFinite(Number(t.value))) doc.costs[t.dataset.cost] = Number(t.value);
-      save('actuals', t.dataset.m, doc);
+      else return;
+      save('costs', t.dataset.m, doc.costs);
       computeAll();
+    } else if (t.dataset.toggle !== undefined) {
+      const sc = data.scenarios[state.scenario];
+      if (!sc) return;
+      sc.initiatives ??= {};
+      const prev = sc.initiatives[t.dataset.toggle] ?? {};
+      if (t.value === 'default') {
+        const { include, ...rest } = prev;
+        if (Object.keys(rest).length) sc.initiatives[t.dataset.toggle] = rest;
+        else delete sc.initiatives[t.dataset.toggle];
+      } else sc.initiatives[t.dataset.toggle] = { ...prev, include: t.value === 'include' };
+      save('scenario', state.scenario, sc);
+      refresh();
     }
   });
 
@@ -1387,6 +1492,43 @@
         `${n} figure${n === 1 ? '' : 's'} added.${refused.length ? ` ${refused.length} line${refused.length === 1 ? '' : 's'} not understood: ${refused.slice(0, 3).join(' | ')}` : ''}`;
       return;
     }
+    if (t.dataset.dropScenario) {
+      delete data.scenarios[t.dataset.dropScenario];
+      save('delete-scenario', t.dataset.dropScenario);
+      if (state.scenario === t.dataset.dropScenario) state.scenario = '';
+      return refresh();
+    }
+    if (t.dataset.lockScenario) {
+      const sc = data.scenarios[t.dataset.lockScenario];
+      t.disabled = true;
+      const ok = await lockNext(
+        sc.name,
+        `From the scenario "${sc.name}" on v${sc.base}.`,
+        scenarioAssumptions(versionOf(sc.base), sc),
+        sc.initiatives ?? {}
+      );
+      if (ok) {
+        delete data.scenarios[t.dataset.lockScenario];
+        save('delete-scenario', t.dataset.lockScenario);
+      }
+      return refresh();
+    }
+    if (t.dataset.dropInit) {
+      data.initiatives = data.initiatives.filter((x) => x.id !== t.dataset.dropInit);
+      save('delete-initiative', t.dataset.dropInit);
+      return refresh();
+    }
+    if (t.id === 'download-json') {
+      const { draft, ...model } = data;
+      try {
+        await downloads.save({ filename: 'budget.json', data: JSON.stringify(model, null, 2) });
+        $('copy-result').textContent = 'Saved.';
+      } catch (err) {
+        $('copy-result').textContent =
+          err?.code === 'declined' ? '' : 'This viewer can’t save files: use Copy instead.';
+      }
+      return;
+    }
     if (t.id === 'copy-json') {
       const { draft, ...model } = data;
       try {
@@ -1398,39 +1540,214 @@
     }
   });
 
-  document.querySelector('main').addEventListener('submit', (e) => {
-    if (e.target.id !== 'save-version') return;
+  document.querySelector('main').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const number = data.versions.at(-1).number + 1;
-    const version = lockVersion(
-      {
-        number,
-        name: $('v-name').value.trim() || `Budget v${number}`,
-        note: $('v-note').value.trim(),
-        author: 'You',
-        date: new Date().toLocaleDateString('en-CA'),
-      },
-      data.draft,
-      data.initiatives
-    );
-    data.versions.push(version);
-    save('version', version);
-    state.version = number;
-    refresh();
+    if (e.target.id === 'save-version') {
+      const button = e.target.querySelector('button');
+      button.disabled = true;
+      const number = data.versions.at(-1).number + 1;
+      const ok = await lockNext(
+        $('v-name').value.trim() || `Budget v${number}`,
+        $('v-note').value.trim(),
+        data.draft
+      );
+      if (ok) {
+        data.draft = structuredClone(versionOf(number).assumptions);
+        save('draft', data.draft);
+      }
+      button.disabled = false;
+      refresh();
+    }
+    if (e.target.id === 'save-scenario') {
+      const name = $('s-name').value.trim();
+      if (!name) return;
+      let id =
+        name
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '_')
+          .replace(/^[^a-z]+|_+$/g, '')
+          .slice(0, 30) || 'scenario';
+      while (data.scenarios[id]) id = `${id.slice(0, 30)}_${Math.floor(Math.random() * 1000)}`;
+      const base = versionOf(state.version);
+      const scenario = {
+        name,
+        base: base.number,
+        overrides: diffAssumptions(base.assumptions, data.draft),
+        initiatives: {},
+      };
+      data.scenarios[id] = scenario;
+      save('scenario', id, scenario);
+      state.scenario = id;
+      refresh();
+    }
   });
 
   $('c-refresh').addEventListener('click', () => {});
+  $('show-sample').addEventListener('click', showSample);
   addEventListener('hashchange', route);
 
   // ---------------------------------------------------------------- boot
 
-  function start(saved) {
+  /** Show a whole-page state instead of the dashboard: loading, empty, unreachable. */
+  function screen(title, text, withSample) {
+    document.body.classList.add('waiting');
+    $('screen').hidden = false;
+    $('screen-title').textContent = title;
+    $('screen-text').textContent = text;
+    $('show-sample').hidden = !withSample;
+  }
+
+  function showSample() {
+    mode = 'sample';
+    store?.stop();
     load(SAMPLE);
-    if (saved?.state) Object.assign(state, saved.state);
+    document.body.classList.remove('waiting');
+    $('screen').hidden = true;
     $('sample').hidden = false;
     $('c-refresh').disabled = true;
     $('c-refresh').title = 'Sample data has no connectors to refresh from.';
     route();
+  }
+
+  /** Rebuild the page from the store, unless the viewer is typing in a field. */
+  let pending = false;
+  function fromStore() {
+    if (mode === 'sample') return;
+    if (!store.ready() && mode === 'loading') return;
+    if (store.empty()) {
+      mode = 'empty';
+      return screen(
+        'No budget model yet',
+        'This dashboard has no model in its database. Ask Claude to run /budget:setup to build it, then come back here.',
+        true
+      );
+    }
+    if (!store.data.structure || !store.data.versions.length) {
+      return screen(
+        'Waiting for the first budget version',
+        'The model exists but no version is locked yet. Finish /budget:setup in Claude.',
+        true
+      );
+    }
+    const active = document.activeElement;
+    if (
+      mode === 'live' &&
+      active?.closest('main') &&
+      /INPUT|SELECT|TEXTAREA/.test(active.tagName)
+    ) {
+      pending = true;
+      return;
+    }
+    pending = false;
+    const d = store.data;
+    load({
+      structure: d.structure,
+      mapping: d.mapping,
+      versions: d.versions,
+      initiatives: d.initiatives,
+      scenarios: d.scenarios,
+      actuals: store.actualsForEngine(),
+      draft: d.draft?.assumptions,
+    });
+    mode = 'live';
+    document.body.classList.remove('waiting');
+    $('screen').hidden = true;
+    $('c-refresh').disabled = true;
+    $('c-refresh').title = 'Refreshing from connectors arrives in the next release.';
+    route();
+  }
+  // Catch up once the viewer leaves the field. If focus moves to another control in the page,
+  // wait for its click to finish: re-rendering between mousedown and click would swallow it.
+  const main = document.querySelector('main');
+  main.addEventListener('focusout', (e) => {
+    if (pending && !(e.relatedTarget && main.contains(e.relatedTarget))) setTimeout(fromStore, 0);
+  });
+  main.addEventListener('click', () => {
+    if (pending) setTimeout(fromStore, 0);
+  });
+
+  /** After each render: lock every input for a viewer who can't write. */
+  function gate() {
+    fillNames();
+    if (mode !== 'live') return;
+    const readOnly = store.readOnly();
+    for (const el of document.querySelectorAll(
+      'main input, main select, main textarea, main button'
+    )) {
+      if (readOnly && el.id !== 'copy-json' && el.id !== 'download-json') el.disabled = true;
+    }
+    for (const el of document.querySelectorAll('[data-admin]')) {
+      if (!canEdit) {
+        el.disabled = true;
+        el.title = 'Only editors of this dashboard can lock a version.';
+      }
+    }
+    $('readonly').hidden = !readOnly;
+    $('download-json')?.toggleAttribute('hidden', !downloads);
+  }
+
+  /** Version authors are stored as ids; names are looked up for each viewer. */
+  async function fillNames() {
+    const els = [...document.querySelectorAll('[data-user]')];
+    if (!els.length) return;
+    if (mode !== 'live' || !user?.profiles) {
+      for (const el of els) el.textContent = el.dataset.user || 'Someone';
+      return;
+    }
+    try {
+      const profiles = await user.profiles([...new Set(els.map((el) => el.dataset.user))]);
+      for (const el of els) el.textContent = profiles?.[el.dataset.user]?.name || 'Someone';
+    } catch {
+      for (const el of els) el.textContent = 'Someone';
+    }
+  }
+
+  async function start(saved) {
+    if (saved?.state) Object.assign(state, saved.state);
+    screen('Loading the budget…', 'Reading the model from this dashboard’s database.', false);
+    const use = window.claude?.use;
+    const slow = setTimeout(() => {
+      if (mode === 'loading')
+        screen(
+          'Still loading',
+          'The dashboard’s data can’t be reached yet. It keeps trying; you can look at sample data meanwhile.',
+          true
+        );
+    }, 10000);
+    const db = use ? await use('db').catch(() => null) : null;
+    if (!db) {
+      clearTimeout(slow);
+      mode = 'unreachable';
+      return screen(
+        'This view can’t reach the budget',
+        'The dashboard’s database isn’t available here: open it on claude.ai, signed in, with access to it. You can look at sample data instead.',
+        true
+      );
+    }
+    [user, downloads] = await Promise.all([
+      use('user').catch(() => null),
+      use('downloads').catch(() => null),
+    ]);
+    canEdit = Boolean(await user?.canEdit?.().catch(() => false));
+    const write = await user?.can?.('data.write').catch(() => null);
+    store = createStore(db, {
+      onChange: () => {
+        if (store.ready()) clearTimeout(slow);
+        fromStore();
+      },
+      onError: (e) => {
+        if (e.code === 'quota_exceeded')
+          message(
+            'The dashboard’s database is full: delete old scenarios or initiatives to save more.'
+          );
+        else if (e.write && store.readOnly())
+          message('You can view this dashboard but not change it.');
+        else if (e.write)
+          message('A change could not be saved. Check your connection and try again.');
+        if (store.ready()) fromStore();
+      },
+    });
+    if (write === false) store.setReadOnly(true);
   }
   const hot = window.claude?.hot;
   if (hot?.ready) hot.ready(start);

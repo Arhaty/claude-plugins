@@ -23,15 +23,17 @@ const json = (value) => JSON.stringify(value).replace(/</g, '\\u003c');
 
 export function assemble() {
   const engine = read('scripts', 'lib', 'engine.mjs').replace(/^export /gm, '');
+  const store = read('dashboard', 'store.js');
   const app = read('dashboard', 'app.js');
   for (const [name, text] of [
     ['engine.mjs', engine],
+    ['store.js', store],
     ['app.js', app],
   ]) {
     if (/<\/script/i.test(text)) throw new Error(`${name} contains </script`);
   }
   const sample = JSON.parse(read('dashboard', 'sample.json'));
-  const script = [engine, `const SAMPLE = ${json(sample)};`, app].join('\n');
+  const script = [engine, `const SAMPLE = ${json(sample)};`, store, app].join('\n');
   const swap = (text, marker, value) => {
     if (!text.includes(marker)) throw new Error(`page.html has no ${marker}`);
     return text.replace(marker, () => value);

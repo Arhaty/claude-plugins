@@ -16,7 +16,7 @@
     <header class="top">
       <div class="title">
         <h1 id="name">Budget</h1>
-        <p id="status" class="muted">Loading the model…</p>
+        <p id="status" class="muted"></p>
       </div>
       <form id="controls" class="controls" aria-label="What the dashboard shows">
         <label
@@ -68,6 +68,9 @@
       <p id="basis-note" class="note"></p>
     </header>
 
+    <p id="message" class="message" role="alert" hidden></p>
+    <p id="readonly" class="message" hidden>You can view this dashboard but not change it.</p>
+
     <nav class="tabs scroll" aria-label="Sections">
       <a href="#overview">Overview</a>
       <a href="#plan">Business plan</a>
@@ -75,6 +78,12 @@
       <a href="#initiatives">Initiatives</a>
       <a href="#assumptions">Settings</a>
     </nav>
+
+    <section id="screen" class="band screen" hidden>
+      <h2 id="screen-title">Loading the budget…</h2>
+      <p id="screen-text" class="muted"></p>
+      <p><button id="show-sample" type="button" hidden>Show sample data</button></p>
+    </section>
 
     <main>
       <section id="overview" class="band"></section>

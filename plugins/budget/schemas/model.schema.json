@@ -272,6 +272,21 @@
         }
       }
     },
+    "draft": {
+      "description": "drafts/main: the assumptions being edited for the next version.",
+      "type": "object",
+      "required": ["base", "assumptions"],
+      "additionalProperties": false,
+      "properties": {
+        "base": { "type": "integer", "minimum": 1 },
+        "assumptions": { "$ref": "#/$defs/assumptions" }
+      }
+    },
+    "costs_month": {
+      "description": "costs/{YYYY-MM}: hand-entered actual amount per cost line id.",
+      "type": "object",
+      "additionalProperties": { "type": "number", "minimum": 0 }
+    },
     "mapping_entry": {
       "type": "object",
       "required": ["metric", "server", "tool", "input", "path", "aggregate", "unit"],
