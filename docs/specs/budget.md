@@ -132,9 +132,10 @@ the connectors give cohort data.
 - **Action basis:** a conversion is counted in the month it happens:
   `paid[m] = Σk signups[m−k] × rate × lag[k]`.
 
-The basis is a global switch in the header (section 7). It changes lagged metrics only: paid
-users, revenue, CAC, ROI. Spend and top-of-funnel volume never change with it, and the page says
-so beside the switch. Actuals in registration basis need cohort data from a connector; where
+The basis is a global switch in the header (section 7). It changes conversions only: new
+users at each step after the first, CAC, ROI and payback. Spend, top-of-funnel volume, the
+paid-user stock, MRR and revenue never change with it: they are calendar facts that must tie to
+billing, so they always use action basis. The page says so beside the switch. Actuals in registration basis need cohort data from a connector; where
 none is mapped, that metric shows "not available in registration basis" instead of a number.
 
 ### 4.4 Paid users and revenue (global)
