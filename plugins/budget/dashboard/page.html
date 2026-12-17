@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Budget</title>
+    <meta
+      name="claude:search"
+      content="A monthly budget and forecast dashboard for a subscription business. It compares actuals with locked budget versions, forecasts the rest of the year with planned initiatives, and breaks spend, conversions, CAC and ROI down by acquisition channel. Also known as a business plan, budget vs actual report or marketing P&amp;L."
+    />
+    <style>
+      /*{{STYLE}}*/
+    </style>
+  </head>
+  <body>
+    <header class="top">
+      <div class="title">
+        <h1 id="name">Budget</h1>
+        <p id="status" class="muted">Loading the model…</p>
+      </div>
+      <form id="controls" class="controls" aria-label="What the dashboard shows">
+        <label
+          >View
+          <select id="c-view">
+            <option value="actual">Actual</option>
+            <option value="budget">Budget</option>
+            <option value="forecast">Forecast</option>
+            <option value="compare">Compare</option>
+          </select>
+        </label>
+        <label id="l-compare"
+          >Compare
+          <select id="c-compare">
+            <option value="ab">Actual vs budget</option>
+            <option value="fb">Forecast vs budget</option>
+            <option value="vv">Version vs version</option>
+          </select>
+        </label>
+        <label
+          >Version
+          <select id="c-version"></select
+        ></label>
+        <label id="l-version-b"
+          >Against
+          <select id="c-version-b"></select
+        ></label>
+        <label
+          >Scenario
+          <select id="c-scenario"></select
+        ></label>
+        <label
+          >Cohort
+          <select id="c-basis">
+            <option value="action">Action month</option>
+            <option value="registration">Registration month</option>
+          </select>
+        </label>
+        <label
+          >Initiatives
+          <select id="c-init">
+            <option value="with">With initiatives</option>
+            <option value="high">High confidence only</option>
+            <option value="baseline">Baseline, none</option>
+          </select>
+        </label>
+        <button id="c-refresh" type="button">Refresh actuals</button>
+      </form>
+      <p id="basis-note" class="note"></p>
+    </header>
+
+    <nav class="tabs scroll" aria-label="Sections">
+      <a href="#overview">Overview</a>
+      <a href="#plan">Business plan</a>
+      <a href="#channels">Channels</a>
+      <a href="#initiatives">Initiatives</a>
+      <a href="#assumptions">Settings</a>
+    </nav>
+
+    <main>
+      <section id="overview" class="band"></section>
+      <section id="plan" class="band" hidden></section>
+      <section id="channels" class="band" hidden></section>
+      <section id="initiatives" class="band" hidden></section>
+      <section id="assumptions" class="band" hidden></section>
+    </main>
+
+    <div id="tip" class="tip" role="status" hidden></div>
+    <p id="sample" class="sample" hidden>
+      Sample data for an invented company. Changes here aren't saved.
+    </p>
+
+    <script>
+      /*{{SCRIPT}}*/
+    </script>
+  </body>
+</html>

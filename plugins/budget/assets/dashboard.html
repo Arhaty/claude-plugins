@@ -1,0 +1,2650 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Budget</title>
+    <meta
+      name="claude:search"
+      content="A monthly budget and forecast dashboard for a subscription business. It compares actuals with locked budget versions, forecasts the rest of the year with planned initiatives, and breaks spend, conversions, CAC and ROI down by acquisition channel. Also known as a business plan, budget vs actual report or marketing P&amp;L."
+    />
+    <style>
+      :root {
+  color-scheme: light dark;
+  --bg: light-dark(#ffffff, #120d0b);
+  --plane: light-dark(#f6f4f3, #1c1513);
+  --ink: light-dark(#111111, #f3ece8);
+  --muted: light-dark(#5f5f5f, #a59d99);
+  --line: light-dark(#e4e1df, #332925);
+  --axis: light-dark(#bdbab8, #4d423d);
+  --accent: #ff4a1c;
+  --accent-ink: light-dark(#c42e08, #ff7a55);
+  --budget: light-dark(#7d7d7d, #9a928e);
+  --good: light-dark(#006c10, #53c556);
+  --bad: light-dark(#b8282a, #f07071);
+  --s1: light-dark(#257de0, #338ced);
+  --s2: light-dark(#f47230, #e76624);
+  --s3: light-dark(#00b894, #00a888);
+  --s4: light-dark(#f2a600, #d28e05);
+  --s5: light-dark(#ee7fac, #e24d8b);
+  --s6: light-dark(#008a17, #0aac23);
+  --s7: light-dark(#6a4ce2, #9887ef);
+  --s8: light-dark(#ec4647, #eb6263);
+}
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+[hidden] {
+  display: none !important;
+}
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+html {
+  scroll-padding-top: 72px;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font:
+    16px/1.5 system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
+  overflow-x: clip;
+}
+h1,
+h2,
+h3 {
+  line-height: 1.05;
+  margin: 0;
+  font-weight: 800;
+}
+h1 {
+  font-size: clamp(28px, 4vw, 40px);
+}
+h2 {
+  font-size: clamp(24px, 3.4vw, 36px);
+  max-width: 28ch;
+}
+h3 {
+  font-size: 20px;
+}
+p {
+  margin: 0;
+}
+a {
+  color: var(--accent-ink);
+}
+.muted,
+.note {
+  color: var(--muted);
+}
+.note {
+  font-size: 14px;
+}
+.band {
+  padding-block: clamp(20px, 3vw, 40px);
+  padding-inline: max(4vw, 16px);
+  max-width: 1320px;
+  margin-inline: auto;
+}
+.top {
+  padding: 20px max(4vw, 16px) 8px;
+  display: grid;
+  gap: 12px;
+  max-width: 1320px;
+  margin-inline: auto;
+}
+.title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+}
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: end;
+}
+.controls label {
+  display: grid;
+  gap: 2px;
+  font-size: 13px;
+  color: var(--muted);
+}
+select,
+input,
+textarea,
+button {
+  font: inherit;
+  font-size: 16px;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--axis);
+  border-radius: 6px;
+  min-height: 44px;
+  padding: 6px 10px;
+}
+textarea {
+  width: 100%;
+  min-height: 120px;
+  font-family: ui-monospace, monospace;
+  font-size: 14px;
+}
+button {
+  cursor: pointer;
+  font-weight: 600;
+}
+button.primary {
+  background: var(--ink);
+  color: var(--bg);
+  border-color: var(--ink);
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+.tabs {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  gap: 4px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+  padding-inline: max(4vw, 16px);
+}
+.tabs a {
+  flex: none;
+  padding: 12px 14px;
+  color: var(--muted);
+  text-decoration: none;
+  font-weight: 600;
+  border-bottom: 3px solid transparent;
+}
+.tabs a[aria-current='page'] {
+  color: var(--ink);
+  border-bottom-color: var(--accent);
+}
+.scroll {
+  overflow-x: auto;
+}
+.lede {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0;
+  border-top: 1px solid var(--line);
+  border-left: 1px solid var(--line);
+  margin-bottom: 24px;
+}
+.kpi {
+  background: var(--bg);
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  padding: 12px 14px;
+  display: grid;
+  gap: 2px;
+}
+.kpi b {
+  font-size: clamp(22px, 2.6vw, 30px);
+  font-weight: 800;
+  line-height: 1.1;
+}
+.kpi span {
+  font-size: 13px;
+  color: var(--muted);
+}
+.delta {
+  font-size: 13px;
+  font-weight: 600;
+}
+.delta.up {
+  color: var(--good);
+}
+.delta.down {
+  color: var(--bad);
+}
+.grid2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: 24px 32px;
+  margin-top: 24px;
+}
+figure {
+  margin: 0;
+  display: grid;
+  gap: 8px;
+}
+figcaption {
+  font-weight: 700;
+}
+.chart {
+  width: 100%;
+  height: 300px;
+  display: block;
+  overflow: visible;
+}
+.chart.big {
+  height: clamp(280px, 40vh, 420px);
+}
+.chart text {
+  font-size: 12px;
+  fill: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.legend i {
+  display: inline-block;
+  width: 14px;
+  height: 3px;
+  vertical-align: middle;
+  margin-right: 6px;
+  border-radius: 2px;
+}
+.legend i.dash {
+  background: repeating-linear-gradient(90deg, currentColor 0 4px, transparent 4px 7px) !important;
+}
+.tip {
+  position: fixed;
+  z-index: 20;
+  pointer-events: none;
+  background: var(--ink);
+  color: var(--bg);
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 1.4;
+  max-width: 260px;
+}
+.tip b {
+  display: block;
+}
+table {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+  width: 100%;
+}
+th,
+td {
+  padding: 6px 10px;
+  text-align: right;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--line);
+}
+th:first-child,
+td:first-child {
+  text-align: left;
+  position: sticky;
+  left: 0;
+  background: var(--bg);
+}
+th:last-child,
+td:last-child {
+  position: sticky;
+  right: 0;
+  background: var(--bg);
+}
+table.plain th:last-child,
+table.plain td:last-child {
+  position: static;
+}
+thead th {
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 13px;
+}
+tr.section td {
+  font-weight: 800;
+  padding-top: 18px;
+  border-bottom-color: var(--ink);
+}
+tr.total td {
+  font-weight: 700;
+}
+td small {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+}
+.closed {
+  color: var(--ink);
+}
+.open {
+  color: var(--muted);
+}
+.cards {
+  display: grid;
+  gap: 32px;
+}
+.card {
+  display: grid;
+  gap: 16px;
+  padding-top: 20px;
+  border-top: 3px solid var(--ink);
+}
+.card header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline;
+}
+.swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  margin-right: 8px;
+}
+.flow {
+  display: grid;
+  gap: 6px;
+}
+.flow .row {
+  display: grid;
+  grid-template-columns: minmax(90px, 160px) minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+}
+.flow .bar {
+  display: block;
+  position: relative;
+  height: 28px;
+  background: var(--plane);
+  border-radius: 4px;
+}
+.flow .fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 4px;
+  min-width: 3px;
+}
+.flow .fill.ghost {
+  background: transparent !important;
+  border: 2px dashed var(--budget);
+}
+.flow .val {
+  position: absolute;
+  left: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.chip {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 1px 8px;
+  border-radius: 99px;
+  background: var(--plane);
+  color: var(--ink);
+  text-decoration: none;
+  margin: 2px 4px 0 0;
+}
+.chip.warn {
+  background: light-dark(#fff0e0, #3a2614);
+}
+.stack-bar {
+  display: flex;
+  height: 24px;
+  gap: 2px;
+}
+.stack-bar span {
+  border-radius: 3px;
+  min-width: 2px;
+}
+.timeline {
+  display: grid;
+  gap: 4px;
+}
+.timeline .row {
+  display: grid;
+  grid-template-columns: minmax(120px, 240px) minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  font-size: 14px;
+}
+.timeline .track {
+  position: relative;
+  height: 22px;
+  background: var(--plane);
+  border-radius: 4px;
+}
+.timeline .span {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  border-radius: 3px;
+  background: var(--accent);
+}
+.timeline .span.medium {
+  opacity: 0.7;
+}
+.timeline .span.low {
+  opacity: 0.45;
+}
+.timeline .span.off {
+  background: transparent;
+  border: 2px dashed var(--budget);
+}
+.timeline .group {
+  font-weight: 800;
+  margin-top: 10px;
+}
+.months {
+  display: grid;
+  grid-template-columns: repeat(var(--n), 1fr);
+  font-size: 12px;
+  color: var(--muted);
+}
+.edit td {
+  vertical-align: top;
+}
+.edit input,
+.edit select {
+  min-height: 36px;
+  padding: 4px 8px;
+  width: 100%;
+  min-width: 110px;
+}
+.edit input.wide {
+  min-width: 220px;
+}
+.edit .change {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+.edit .change input {
+  min-width: 90px;
+}
+.edit input[type='number'] {
+  min-width: 90px;
+  text-align: right;
+}
+.panel {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 32px;
+}
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: end;
+}
+.row-actions label {
+  display: grid;
+  gap: 2px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.sample {
+  position: sticky;
+  bottom: 0;
+  margin: 0;
+  padding: 8px max(4vw, 16px);
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 14px;
+}
+.empty {
+  padding: 32px;
+  background: var(--plane);
+  border-radius: 8px;
+}
+@media (max-width: 600px) {
+  table {
+    font-size: 13px;
+  }
+  .controls label {
+    flex: 1 1 140px;
+  }
+  .controls select {
+    width: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
+
+    </style>
+  </head>
+  <body>
+    <header class="top">
+      <div class="title">
+        <h1 id="name">Budget</h1>
+        <p id="status" class="muted">Loading the model…</p>
+      </div>
+      <form id="controls" class="controls" aria-label="What the dashboard shows">
+        <label
+          >View
+          <select id="c-view">
+            <option value="actual">Actual</option>
+            <option value="budget">Budget</option>
+            <option value="forecast">Forecast</option>
+            <option value="compare">Compare</option>
+          </select>
+        </label>
+        <label id="l-compare"
+          >Compare
+          <select id="c-compare">
+            <option value="ab">Actual vs budget</option>
+            <option value="fb">Forecast vs budget</option>
+            <option value="vv">Version vs version</option>
+          </select>
+        </label>
+        <label
+          >Version
+          <select id="c-version"></select
+        ></label>
+        <label id="l-version-b"
+          >Against
+          <select id="c-version-b"></select
+        ></label>
+        <label
+          >Scenario
+          <select id="c-scenario"></select
+        ></label>
+        <label
+          >Cohort
+          <select id="c-basis">
+            <option value="action">Action month</option>
+            <option value="registration">Registration month</option>
+          </select>
+        </label>
+        <label
+          >Initiatives
+          <select id="c-init">
+            <option value="with">With initiatives</option>
+            <option value="high">High confidence only</option>
+            <option value="baseline">Baseline, none</option>
+          </select>
+        </label>
+        <button id="c-refresh" type="button">Refresh actuals</button>
+      </form>
+      <p id="basis-note" class="note"></p>
+    </header>
+
+    <nav class="tabs scroll" aria-label="Sections">
+      <a href="#overview">Overview</a>
+      <a href="#plan">Business plan</a>
+      <a href="#channels">Channels</a>
+      <a href="#initiatives">Initiatives</a>
+      <a href="#assumptions">Settings</a>
+    </nav>
+
+    <main>
+      <section id="overview" class="band"></section>
+      <section id="plan" class="band" hidden></section>
+      <section id="channels" class="band" hidden></section>
+      <section id="initiatives" class="band" hidden></section>
+      <section id="assumptions" class="band" hidden></section>
+    </main>
+
+    <div id="tip" class="tip" role="status" hidden></div>
+    <p id="sample" class="sample" hidden>
+      Sample data for an invented company. Changes here aren't saved.
+    </p>
+
+    <script>
+      /**
+ * The budget model's maths: pure functions, no DOM, no I/O, no imports.
+ *
+ * This file runs in node (tests and the CLI) and, inlined by scripts/build.mjs, in the
+ * dashboard page. The numbers on screen are the numbers under test, so nothing here may
+ * depend on where it runs. The engine never rounds: the page rounds for display only.
+ *
+ * Shapes (validated by schemas/model.schema.json):
+ *
+ *   structure   what the business looks like: period, funnel, channels, cost lines
+ *   assumptions one version's inputs: driver inputs, rates, lags, global rates, budgeted costs
+ *   initiative  planned work that changes one driver (applyInitiatives)
+ *   actuals     { 'YYYY-MM': month } with closed months replacing the forecast (run)
+ *
+ * A series is a number (the same every month) or an array with one value per month.
+ */
+
+// ---------------------------------------------------------------- months and series
+
+/** The months from start to end inclusive, as 'YYYY-MM'. */
+function monthsBetween(start, end) {
+  const [sy, sm] = start.split('-').map(Number);
+  const [ey, em] = end.split('-').map(Number);
+  const out = [];
+  for (let y = sy, m = sm; y < ey || (y === ey && m <= em); m === 12 ? (y++, (m = 1)) : m++) {
+    out.push(`${y}-${String(m).padStart(2, '0')}`);
+  }
+  return out;
+}
+
+/** Months from `from` to `to`, both 'YYYY-MM': negative when `to` is earlier. */
+function monthOffset(from, to) {
+  const [fy, fm] = from.split('-').map(Number);
+  const [ty, tm] = to.split('-').map(Number);
+  return (ty - fy) * 12 + (tm - fm);
+}
+
+/** A series' value in month index i. */
+function at(series, i) {
+  if (series === undefined || series === null) return 0;
+  if (Array.isArray(series)) return series[i] ?? 0;
+  return series;
+}
+
+/** A series as an array of n values. */
+function expand(series, n) {
+  return Array.from({ length: n }, (_, i) => at(series, i));
+}
+
+const sum = (values) => values.reduce((a, b) => a + b, 0);
+
+/** Division that answers null instead of Infinity or NaN. */
+function ratio(a, b) {
+  if (a === null || b === null || b === 0) return null;
+  return a / b;
+}
+
+// ---------------------------------------------------------------- driver templates
+
+/**
+ * Each template turns its inputs into the volume entering the funnel's first step and the
+ * cost the driver itself creates. `ctx` carries what a template needs from outside the channel.
+ */
+const DRIVERS = {
+  media_budget: {
+    inputs: ['budget', 'cpc'],
+    top: (v) => ratio(v.budget, v.cpc) ?? 0,
+    cost: (v) => ({ category: 'media', amount: v.budget }),
+  },
+  partner_count: {
+    inputs: ['partners', 'visits_per_partner', 'commission_rate'],
+    top: (v) => v.partners * v.visits_per_partner,
+    cost: (v, ctx) => ({ category: 'media', amount: v.commission_rate * ctx.newMrr }),
+  },
+  headcount: {
+    inputs: ['reps', 'meetings_per_rep', 'meeting_to_lead', 'cost_per_rep'],
+    top: (v) => v.reps * v.meetings_per_rep * v.meeting_to_lead,
+    cost: (v) => ({ category: 'team', amount: v.reps * v.cost_per_rep }),
+  },
+  traffic: {
+    inputs: ['sessions'],
+    top: (v) => v.sessions,
+    cost: () => ({ category: 'media', amount: 0 }),
+  },
+  existing_base: {
+    inputs: ['referral_rate', 'reward_per_referral'],
+    top: (v, ctx) => ctx.paidStart * v.referral_rate,
+    cost: (v, ctx) => ({ category: 'media', amount: ctx.top * v.reward_per_referral }),
+  },
+};
+
+// ---------------------------------------------------------------- initiatives
+
+/** The share of an initiative's change that applies k months after its start. */
+function rampShare(k, ramp) {
+  if (k < 0) return 0;
+  if (!ramp) return 1;
+  return Math.min(1, (k + 1) / (ramp + 1));
+}
+
+/** Statuses that count in budgets and forecasts unless a scenario says otherwise. */
+const INCLUDED_STATUSES = ['planned', 'in_progress', 'shipped'];
+
+/** Whether an initiative counts, after a scenario's toggles and the high-confidence filter. */
+function isIncluded(initiative, { toggles = {}, highOnly = false } = {}) {
+  const toggle = toggles[initiative.id];
+  const included =
+    toggle && 'include' in toggle ? toggle.include : INCLUDED_STATUSES.includes(initiative.status);
+  if (!included) return false;
+  return !highOnly || initiative.confidence === 'high';
+}
+
+/** Read and write a driver by its path, such as 'channels.paid_search.rates.signup'. */
+function getPath(obj, path) {
+  return path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj);
+}
+function setPath(obj, path, value) {
+  const keys = path.split('.');
+  const last = keys.pop();
+  const parent = keys.reduce((o, k) => (o[k] ??= {}), obj);
+  parent[last] = value;
+}
+
+/**
+ * Apply initiatives to a copy of the assumptions.
+ *
+ * In each month, absolute changes apply first and set the level, then relative changes
+ * multiply: level × Π(1 + cᵢ × fᵢ). Two absolute changes on the same driver in the same month
+ * are a conflict: the later one (by start month, then list order) is left out and reported.
+ * Any driver with more than one initiative in a month is reported as an overlap.
+ *
+ * Returns { assumptions, applied, conflicts, overlaps }, where `applied` lists the initiatives
+ * that took effect and `overlaps` is [{ driver, month, ids }].
+ */
+function applyInitiatives(assumptions, initiatives, months, options = {}) {
+  const n = months.length;
+  const out = structuredClone(assumptions);
+  const toggles = options.toggles ?? {};
+  const active = initiatives
+    .map((initiative, order) => ({ initiative, order }))
+    .filter(({ initiative }) => isIncluded(initiative, options))
+    .map(({ initiative, order }) => {
+      const change = toggles[initiative.id]?.change ?? initiative.change;
+      return { ...initiative, change, order, startIndex: monthOffset(months[0], initiative.start) };
+    })
+    .sort((a, b) => a.start.localeCompare(b.start) || a.order - b.order);
+
+  const conflicts = [];
+  const applied = [];
+  const byDriver = new Map();
+  for (const item of active) {
+    const list = byDriver.get(item.driver) ?? [];
+    if (item.change.type === 'absolute') {
+      const clash = list.find(
+        (other) => other.change.type === 'absolute' && overlapsInPeriod(other, item, n)
+      );
+      if (clash) {
+        conflicts.push({ id: item.id, with: clash.id, driver: item.driver });
+        continue;
+      }
+    }
+    list.push(item);
+    byDriver.set(item.driver, list);
+    applied.push(item.id);
+  }
+
+  const overlaps = [];
+  for (const [driver, list] of byDriver) {
+    const baseline = expand(getPath(assumptions, driver), n);
+    const values = baseline.map((base, i) => {
+      const live = list.filter((item) => effectiveFrom(item, n) <= i);
+      if (live.length > 1) overlaps.push({ driver, month: months[i], ids: live.map((x) => x.id) });
+      let level = base;
+      for (const item of live.filter((x) => x.change.type === 'absolute')) {
+        level = base + (item.change.value - base) * rampShare(i - item.startIndex, item.ramp);
+      }
+      for (const item of live.filter((x) => x.change.type === 'relative')) {
+        level *= 1 + item.change.value * rampShare(i - item.startIndex, item.ramp);
+      }
+      return level;
+    });
+    setPath(out, driver, values);
+  }
+  return { assumptions: out, applied, conflicts, overlaps };
+}
+
+/** The first month index an initiative affects: 0 if it started earlier, n if it starts later. */
+function effectiveFrom(item, n) {
+  return Math.min(Math.max(item.startIndex, 0), n);
+}
+
+/** Absolute changes last from their start to the end of the period, so any two overlap. */
+function overlapsInPeriod(a, b, n) {
+  return effectiveFrom(a, n) < n && effectiveFrom(b, n) < n;
+}
+
+/**
+ * Expected and observed change for one initiative, per closed month from its start.
+ * Observed compares the driver's actual value with the version's baseline value. It is never
+ * attribution: where another initiative overlaps the same driver and month, `overlap` is true.
+ */
+function expectedVsObserved(initiative, baseline, actualDriver, months, overlaps = []) {
+  const start = monthOffset(months[0], initiative.start);
+  if (start >= months.length) return [];
+  const series = expand(getPath(baseline, initiative.driver), months.length);
+  const rows = [];
+  for (let i = Math.max(start, 0); i < months.length; i++) {
+    const actual = actualDriver(months[i]);
+    if (actual === null || actual === undefined) continue;
+    const share = rampShare(i - start, initiative.ramp);
+    const base = series[i];
+    const relative = initiative.change.type === 'relative';
+    rows.push({
+      month: months[i],
+      expected: relative
+        ? initiative.change.value * share
+        : base + (initiative.change.value - base) * share,
+      observed: relative ? ratio(actual, base) - 1 : actual,
+      overlap: overlaps.some(
+        (o) => o.month === months[i] && o.driver === initiative.driver && o.ids.length > 1
+      ),
+    });
+  }
+  return rows;
+}
+
+// ---------------------------------------------------------------- the engine
+
+/**
+ * Run the model.
+ *
+ * `structure` and `assumptions` describe the plan. `actuals` maps 'YYYY-MM' to a month of
+ * actuals; only months with `closed: true` replace computed values, and stocks carry on from
+ * them. Without actuals the result is the budget; with them it is the forecast.
+ *
+ * Both cohort bases are computed together. `action` counts a conversion in the month it
+ * happens and drives paid users and revenue, which are calendar facts. `registration` counts it
+ * in the month the user entered the earlier step, for conversions, CAC, ROI and payback.
+ */
+function run(structure, assumptions, actuals = {}) {
+  const months = monthsBetween(structure.period.start, structure.period.end);
+  const n = months.length;
+  const steps = structure.funnel.steps.map((s) => s.id);
+  const g = assumptions.global ?? {};
+  const closed = months.map((m) => actuals[m]?.closed === true);
+  const actual = (i) => (closed[i] ? actuals[months[i]] : null);
+
+  const channels = {};
+  for (const ch of structure.channels) {
+    channels[ch.id] = {
+      inputs: {},
+      top: Array(n).fill(0),
+      steps: { action: {}, registration: {} },
+      driverCost: Array(n).fill(0),
+      driverCategory: null,
+    };
+    for (const step of steps) {
+      channels[ch.id].steps.action[step] = Array(n).fill(0);
+      channels[ch.id].steps.registration[step] = Array(n).fill(0);
+    }
+  }
+
+  const global = {
+    paidStart: Array(n).fill(0),
+    newPaid: Array(n).fill(0),
+    churnedPaid: Array(n).fill(0),
+    paidEnd: Array(n).fill(0),
+    mrrStart: Array(n).fill(0),
+    newMrr: Array(n).fill(0),
+    expansion: Array(n).fill(0),
+    contraction: Array(n).fill(0),
+    churnedMrr: Array(n).fill(0),
+    mrrEnd: Array(n).fill(0),
+    revenue: Array(n).fill(0),
+  };
+
+  let paidEnd = assumptions.start?.paid ?? 0;
+  let mrrEnd = assumptions.start?.mrr ?? 0;
+
+  for (let i = 0; i < n; i++) {
+    const act = actual(i);
+    global.paidStart[i] = paidEnd;
+    global.mrrStart[i] = mrrEnd;
+
+    // Funnel, channel by channel. Driver costs that depend on revenue are settled below.
+    let newPaid = 0;
+    for (const ch of structure.channels) {
+      const c = channels[ch.id];
+      const a = assumptions.channels?.[ch.id] ?? {};
+      const driver = DRIVERS[ch.driver];
+      const actCh = act?.channels?.[ch.id];
+      const inputs = {};
+      for (const key of driver.inputs) {
+        inputs[key] = actCh?.inputs?.[key] ?? at(a.inputs?.[key], i);
+        (c.inputs[key] ??= Array(n).fill(0))[i] = inputs[key];
+      }
+      const top = actCh?.steps?.[steps[0]] ?? driver.top(inputs, { paidStart: paidEnd });
+      c.top[i] = top;
+      c.steps.action[steps[0]][i] = top;
+      c.steps.registration[steps[0]][i] = top;
+
+      for (let s = 1; s < steps.length; s++) {
+        const step = steps[s];
+        const prev = steps[s - 1];
+        const rate = (j) => at(a.rates?.[step], j);
+        const lag = a.lags?.[step] ?? [1];
+        // Action basis: this month's conversions from every earlier cohort still converting.
+        const computed = lag.reduce(
+          (total, share, k) =>
+            i - k < 0 ? total : total + c.steps.action[prev][i - k] * rate(i - k) * share,
+          0
+        );
+        c.steps.action[step][i] = actCh?.steps?.[step] ?? computed;
+        // Registration basis: this cohort's eventual conversions. Unknown for a closed month
+        // whose connector gave no cohort figure.
+        const prevReg = c.steps.registration[prev][i];
+        c.steps.registration[step][i] = act
+          ? (actCh?.cohort?.[step] ?? null)
+          : prevReg === null
+            ? null
+            : prevReg * rate(i);
+      }
+      newPaid += c.steps.action[steps.at(-1)][i];
+    }
+
+    // Paid users and MRR, in calendar time.
+    const churn = at(g.churn, i);
+    const arpu = at(g.arpu_new, i);
+    const ga = act?.global ?? {};
+    global.newPaid[i] = ga.new_paid ?? newPaid;
+    global.churnedPaid[i] = ga.churned_paid ?? paidEnd * churn;
+    global.paidEnd[i] = ga.paid_end ?? paidEnd - global.churnedPaid[i] + global.newPaid[i];
+    global.newMrr[i] = ga.new_mrr ?? global.newPaid[i] * arpu;
+    global.expansion[i] = ga.expansion ?? mrrEnd * at(g.expansion_rate, i);
+    global.contraction[i] = ga.contraction ?? mrrEnd * at(g.contraction_rate, i);
+    global.churnedMrr[i] = ga.churned_mrr ?? mrrEnd * churn;
+    global.mrrEnd[i] =
+      ga.mrr_end ??
+      mrrEnd +
+        global.newMrr[i] +
+        global.expansion[i] -
+        global.contraction[i] -
+        global.churnedMrr[i];
+    global.revenue[i] = ga.revenue ?? global.mrrEnd[i];
+
+    // Driver costs, now that each channel's new MRR is known.
+    for (const ch of structure.channels) {
+      const c = channels[ch.id];
+      const inputs = Object.fromEntries(Object.entries(c.inputs).map(([k, v]) => [k, v[i]]));
+      const channelNewMrr = c.steps.action[steps.at(-1)][i] * arpu;
+      const cost = DRIVERS[ch.driver].cost(inputs, {
+        newMrr: channelNewMrr,
+        top: c.top[i],
+        paidStart: paidEnd,
+      });
+      c.driverCategory = cost.category;
+      c.driverCost[i] = act?.channels?.[ch.id]?.driver_cost ?? cost.amount;
+    }
+
+    paidEnd = global.paidEnd[i];
+    mrrEnd = global.mrrEnd[i];
+  }
+
+  const costs = allocateCosts(structure, assumptions, channels, months, actuals);
+  const margin = grossMargin(structure, assumptions, global, costs, months, actuals);
+  const units = unitEconomics(structure, assumptions, channels, global, costs, margin, steps);
+
+  return { months, closed, channels, global, costs, margin, units };
+}
+
+// ---------------------------------------------------------------- costs
+
+/**
+ * Every cost line's monthly amount, split across channels.
+ *
+ * Returns { byChannel: { id: { category: [..] } }, shared: { category: [..] }, cogs: [..] }.
+ * A team line is split by fixed shares, or by each channel's share of media spend that month;
+ * a month with no media spend leaves a media-share line in `shared`.
+ */
+function allocateCosts(structure, assumptions, channels, months, actuals = {}) {
+  const n = months.length;
+  const zero = () => Array(n).fill(0);
+  const byChannel = {};
+  for (const ch of structure.channels) {
+    byChannel[ch.id] = {};
+    const c = channels[ch.id];
+    if (c.driverCategory) byChannel[ch.id][c.driverCategory] = [...c.driverCost];
+  }
+  const shared = {};
+  const cogs = zero();
+  const add = (bucket, category, i, amount) => {
+    (bucket[category] ??= zero())[i] += amount;
+  };
+
+  for (const line of structure.cost_lines ?? []) {
+    for (let i = 0; i < n; i++) {
+      const act = actuals[months[i]];
+      const amount =
+        act?.closed && act.costs?.[line.id] !== undefined
+          ? act.costs[line.id]
+          : at(assumptions.costs?.[line.id], i);
+      if (line.category === 'cogs') {
+        cogs[i] += amount;
+        continue;
+      }
+      if (line.channel && line.channel !== 'shared') {
+        add(byChannel[line.channel], line.category, i, amount);
+        continue;
+      }
+      const shares = sharesFor(line.allocation, structure, byChannel, i);
+      if (!shares) {
+        add(shared, line.category, i, amount);
+        continue;
+      }
+      for (const [id, share] of Object.entries(shares))
+        add(byChannel[id], line.category, i, amount * share);
+    }
+  }
+  return { byChannel, shared, cogs };
+}
+
+/** A shared line's split in month i, or null when it can't be split. */
+function sharesFor(allocation, structure, byChannel, i) {
+  if (!allocation) return null;
+  if (allocation.type === 'fixed') return allocation.shares;
+  if (allocation.type === 'media_share') {
+    const media = Object.fromEntries(
+      structure.channels.map((ch) => [ch.id, byChannel[ch.id].media?.[i] ?? 0])
+    );
+    const total = sum(Object.values(media));
+    if (total === 0) return null;
+    return Object.fromEntries(Object.entries(media).map(([id, v]) => [id, v / total]));
+  }
+  return null;
+}
+
+/** A channel's fully loaded cost in month i: every category, its driver's included. */
+function channelCost(costs, id, i) {
+  return sum(Object.values(costs.byChannel[id]).map((series) => series[i]));
+}
+
+// ---------------------------------------------------------------- margin and unit economics
+
+/** Revenue less COGS, where COGS is a % of revenue, a cost per paid user, and COGS lines. */
+function grossMargin(structure, assumptions, global, costs, months, actuals = {}) {
+  const g = assumptions.global ?? {};
+  const cogs = months.map((m, i) => {
+    const act = actuals[m];
+    if (act?.closed && act.global?.cogs !== undefined) return act.global.cogs;
+    return (
+      global.revenue[i] * at(g.cogs_pct, i) +
+      global.paidEnd[i] * at(g.cogs_per_paid, i) +
+      costs.cogs[i]
+    );
+  });
+  const amount = months.map((_, i) => global.revenue[i] - cogs[i]);
+  const pct = months.map((_, i) => ratio(amount[i], global.revenue[i]));
+  return { cogs, amount, pct };
+}
+
+/**
+ * Lifetime value of one paid user: ARPU × gross margin % × expected lifetime in months, where
+ * the lifetime is 1 ÷ monthly churn capped at the horizon.
+ */
+function ltv(arpu, marginPct, churn, horizon) {
+  if (marginPct === null) return null;
+  const lifetime = churn > 0 ? Math.min(1 / churn, horizon) : horizon;
+  return arpu * marginPct * lifetime;
+}
+
+/**
+ * CAC, LTV, ROI and payback per channel and blended, in both cohort bases.
+ *
+ * Per-channel churn and ARPU are used only when structure.attribution.first_touch is true and
+ * the channel sets them; otherwise the channel uses the global figures and `blended` is true.
+ */
+function unitEconomics(structure, assumptions, channels, global, costs, margin, steps) {
+  const n = global.revenue.length;
+  const g = assumptions.global ?? {};
+  const horizon = structure.ltv_horizon ?? 36;
+  const firstTouch = structure.attribution?.first_touch === true;
+  const last = steps.at(-1);
+
+  const measure = (cost, newPaid, arpu, churn, i) => {
+    const value = ltv(arpu, margin.pct[i], churn, horizon);
+    const cac = ratio(cost, newPaid);
+    return {
+      cost,
+      new_paid: newPaid,
+      cac,
+      ltv: value,
+      roi: newPaid === null || value === null ? null : ratio(newPaid * value - cost, cost),
+      payback: margin.pct[i] === null ? null : ratio(cac, arpu * margin.pct[i]),
+    };
+  };
+
+  const byChannel = {};
+  for (const ch of structure.channels) {
+    const a = assumptions.channels?.[ch.id] ?? {};
+    const own = firstTouch && a.churn !== undefined;
+    const series = { action: [], registration: [], blended: !own };
+    for (let i = 0; i < n; i++) {
+      const churn = own ? at(a.churn, i) : at(g.churn, i);
+      const arpu = firstTouch && a.arpu_new !== undefined ? at(a.arpu_new, i) : at(g.arpu_new, i);
+      const cost = channelCost(costs, ch.id, i);
+      for (const basis of ['action', 'registration']) {
+        series[basis].push(measure(cost, channels[ch.id].steps[basis][last][i], arpu, churn, i));
+      }
+    }
+    byChannel[ch.id] = series;
+  }
+
+  const blended = { action: [], registration: [] };
+  for (let i = 0; i < n; i++) {
+    const sharedCost = sum(Object.values(costs.shared).map((s) => s[i]));
+    const cost = sum(structure.channels.map((ch) => channelCost(costs, ch.id, i))) + sharedCost;
+    for (const basis of ['action', 'registration']) {
+      const counts = structure.channels.map((ch) => channels[ch.id].steps[basis][last][i]);
+      const newPaid = counts.includes(null) ? null : sum(counts);
+      blended[basis].push(measure(cost, newPaid, at(g.arpu_new, i), at(g.churn, i), i));
+    }
+  }
+  return { byChannel, blended };
+}
+
+// ---------------------------------------------------------------- versions, scenarios, views
+
+/**
+ * Lock a version: a deep, frozen copy of the assumptions with the initiatives included at the
+ * moment of locking. Later edits to the live list never reach it.
+ */
+function lockVersion({ number, name, note, author, date }, assumptions, initiatives) {
+  return deepFreeze(
+    structuredClone({
+      number,
+      name,
+      note,
+      author,
+      date,
+      assumptions,
+      initiatives: initiatives.filter((x) => isIncluded(x)),
+    })
+  );
+}
+
+function deepFreeze(value) {
+  if (value && typeof value === 'object') {
+    Object.values(value).forEach(deepFreeze);
+    Object.freeze(value);
+  }
+  return value;
+}
+
+/** A scenario's assumptions: its base version's, with its overrides set by driver path. */
+function scenarioAssumptions(version, scenario = {}) {
+  const out = structuredClone(version.assumptions);
+  for (const [path, value] of Object.entries(scenario.overrides ?? {})) setPath(out, path, value);
+  return out;
+}
+
+/**
+ * The budget of a version (its frozen initiatives) or the forecast (the live initiatives and
+ * the actuals), with or without initiatives.
+ *
+ * view: 'budget' | 'forecast'
+ * options: { scenario, live, actuals, withInitiatives = true, highOnly = false }
+ */
+function compute(structure, version, view, options = {}) {
+  const months = monthsBetween(structure.period.start, structure.period.end);
+  const scenario = options.scenario ?? {};
+  const base = scenarioAssumptions(version, scenario);
+  const list = view === 'forecast' ? (options.live ?? []) : version.initiatives;
+  const applied =
+    options.withInitiatives === false
+      ? { assumptions: base, applied: [], conflicts: [], overlaps: [] }
+      : applyInitiatives(base, list, months, {
+          toggles: scenario.initiatives ?? {},
+          highOnly: options.highOnly ?? false,
+        });
+  const result = run(structure, applied.assumptions, view === 'forecast' ? options.actuals : {});
+  return { ...result, initiatives: applied };
+}
+
+/** a − b and (a − b) ÷ b, month by month, for any two series. */
+function variance(a, b) {
+  return a.map((value, i) => {
+    if (value === null || b[i] === null) return { abs: null, pct: null };
+    return { abs: value - b[i], pct: ratio(value - b[i], Math.abs(b[i])) };
+  });
+}
+
+const SAMPLE = {"structure":{"version":1,"business_model":"subscription","product":"web","currency":"EUR","period":{"start":"2026-07","end":"2027-06"},"funnel":{"type":"web","steps":[{"id":"visit","label":"Visit","event":"session_start"},{"id":"signup","label":"Signup","event":"sign_up"},{"id":"active","label":"Active","event":"first_project"},{"id":"paid","label":"Paid","event":"purchase"}]},"channels":[{"id":"search","name":"Paid search","driver":"media_budget"},{"id":"social","name":"Paid social","driver":"media_budget"},{"id":"affiliates","name":"Affiliates","driver":"partner_count"},{"id":"seo","name":"SEO","driver":"traffic"},{"id":"referral","name":"Referral","driver":"existing_base"}],"cost_lines":[{"id":"agency","name":"Search agency","channel":"search","category":"agencies","source":"manual"},{"id":"creative","name":"Ad creative","channel":"social","category":"content","source":"manual"},{"id":"articles","name":"SEO articles","channel":"seo","category":"content","source":"manual"},{"id":"tools","name":"Marketing tools","channel":"shared","category":"tools","source":"manual","allocation":{"type":"media_share"}},{"id":"team","name":"Growth team","channel":"shared","category":"team","source":"manual","allocation":{"type":"fixed","shares":{"search":0.3,"social":0.3,"affiliates":0.1,"seo":0.2,"referral":0.1}}},{"id":"hosting","name":"Hosting and support","channel":"shared","category":"cogs","source":"manual"}],"ltv_horizon":36,"attribution":{"first_touch":false},"task_tool":"Linear"},"versions":[{"number":1,"name":"Budget FY27","note":"Approved at the July planning review.","author":"Owner","date":"2026-07-01","assumptions":{"start":{"paid":4000,"mrr":156000},"global":{"churn":0.04,"arpu_new":39,"expansion_rate":0.01,"contraction_rate":0.004,"cogs_pct":0.18},"channels":{"search":{"inputs":{"budget":20000,"cpc":1.6},"rates":{"signup":0.06,"active":0.5,"paid":0.2},"lags":{"paid":[0.6,0.3,0.1]}},"social":{"inputs":{"budget":15000,"cpc":0.9},"rates":{"signup":0.03,"active":0.4,"paid":0.15},"lags":{"paid":[0.6,0.3,0.1]}},"affiliates":{"inputs":{"partners":40,"visits_per_partner":120,"commission_rate":0.3},"rates":{"signup":0.05,"active":0.5,"paid":0.25},"lags":{"paid":[0.6,0.3,0.1]}},"seo":{"inputs":{"sessions":[30000,30500,31000,32000,33000,34000,35000,36000,37000,38000,39000,40000]},"rates":{"signup":0.02,"active":0.45,"paid":0.12},"lags":{"paid":[0.6,0.3,0.1]}},"referral":{"inputs":{"referral_rate":0.004,"reward_per_referral":20},"rates":{"signup":0.6,"active":0.7,"paid":0.5}}},"costs":{"agency":3000,"creative":2500,"articles":4000,"tools":1500,"team":18000,"hosting":5000}},"initiatives":[{"id":"search_bidding","name":"Move search to target-CPA bidding","driver":"channels.search.inputs.cpc","change":{"type":"relative","value":-0.1},"start":"2026-09","ramp":2,"confidence":"high","status":"shipped","owner":"Growth"}]},{"number":2,"name":"Budget FY27, Q2 revision","note":"More paid social from November; search CPC up after Q1.","author":"Owner","date":"2026-10-05","assumptions":{"start":{"paid":4000,"mrr":156000},"global":{"churn":0.04,"arpu_new":39,"expansion_rate":0.01,"contraction_rate":0.004,"cogs_pct":0.18},"channels":{"search":{"inputs":{"budget":20000,"cpc":1.75},"rates":{"signup":0.06,"active":0.5,"paid":0.2},"lags":{"paid":[0.6,0.3,0.1]}},"social":{"inputs":{"budget":[15000,15000,15000,15000,18000,18000,18000,18000,18000,18000,18000,18000],"cpc":0.9},"rates":{"signup":0.03,"active":0.4,"paid":0.15},"lags":{"paid":[0.6,0.3,0.1]}},"affiliates":{"inputs":{"partners":40,"visits_per_partner":120,"commission_rate":0.3},"rates":{"signup":0.05,"active":0.5,"paid":0.25},"lags":{"paid":[0.6,0.3,0.1]}},"seo":{"inputs":{"sessions":[30000,30500,31000,32000,33000,34000,35000,36000,37000,38000,39000,40000]},"rates":{"signup":0.02,"active":0.45,"paid":0.12},"lags":{"paid":[0.6,0.3,0.1]}},"referral":{"inputs":{"referral_rate":0.004,"reward_per_referral":20},"rates":{"signup":0.6,"active":0.7,"paid":0.5}}},"costs":{"agency":3000,"creative":2500,"articles":4000,"tools":1500,"team":18000,"hosting":5000}},"initiatives":[{"id":"search_bidding","name":"Move search to target-CPA bidding","driver":"channels.search.inputs.cpc","change":{"type":"relative","value":-0.1},"start":"2026-09","ramp":2,"confidence":"high","status":"shipped","owner":"Growth"}]}],"initiatives":[{"id":"search_bidding","name":"Move search to target-CPA bidding","driver":"channels.search.inputs.cpc","change":{"type":"relative","value":-0.1},"start":"2026-09","ramp":2,"confidence":"high","status":"shipped","owner":"Growth"},{"id":"onboarding","name":"Onboarding redesign","driver":"channels.search.rates.signup","change":{"type":"absolute","value":0.07,"from":0.06},"start":"2027-01","ramp":2,"confidence":"medium","status":"in_progress","owner":"Product","link":"https://linear.app/example/issue/GRO-12"},{"id":"landing_tests","name":"Landing page tests","driver":"channels.search.rates.signup","change":{"type":"relative","value":0.05},"start":"2027-02","ramp":1,"confidence":"low","status":"planned","owner":"Growth"},{"id":"partner_push","name":"Recruit 15 more affiliates","driver":"channels.affiliates.inputs.partners","change":{"type":"absolute","value":55,"from":40},"start":"2027-01","ramp":3,"confidence":"medium","status":"planned","owner":"Partnerships"},{"id":"annual_plans","name":"Annual plan discount","driver":"global.churn","change":{"type":"relative","value":-0.15},"start":"2027-03","ramp":2,"confidence":"low","status":"idea"}],"scenarios":{"more_social":{"name":"Paid social +30% from March","base":2,"overrides":{"channels.social.inputs.budget":[15000,15000,15000,15000,18000,18000,18000,18000,23400,23400,23400,23400]},"initiatives":{"annual_plans":{"include":true}}}},"actuals":{"2026-07":{"closed":true,"fetched_at":"2026-08-02T08:00:00Z","channels":{"search":{"inputs":{"budget":20550,"cpc":1.66},"steps":{"visit":11500,"signup":826,"active":356,"paid":42},"cohort":{"signup":826,"active":363,"paid":45}},"social":{"inputs":{"budget":15332,"cpc":0.91},"steps":{"visit":16211,"signup":530,"active":212,"paid":18},"cohort":{"signup":530,"active":216,"paid":19}},"affiliates":{"inputs":{"partners":41,"visits_per_partner":114,"commission_rate":0.3066},"steps":{"visit":5043,"signup":225,"active":116,"paid":19}},"seo":{"inputs":{"sessions":30047},"steps":{"visit":29846,"signup":661,"active":290,"paid":18}},"referral":{"inputs":{"referral_rate":0.0042,"reward_per_referral":21},"steps":{"visit":17,"signup":10,"active":7,"paid":3}}},"global":{"new_paid":100,"churned_paid":164,"paid_end":3936,"new_mrr":3836,"expansion":1947,"contraction":582,"churned_mrr":6242,"mrr_end":154959,"revenue":154959},"costs":{"agency":3000,"creative":2298,"articles":4000,"tools":1489,"team":18000,"hosting":5093}},"2026-08":{"closed":true,"fetched_at":"2026-09-02T08:00:00Z","channels":{"search":{"inputs":{"budget":18941,"cpc":1.66},"steps":{"visit":13375,"signup":760,"active":396,"paid":74},"cohort":{"signup":760,"active":404,"paid":80}},"social":{"inputs":{"budget":15736,"cpc":0.85},"steps":{"visit":16828,"signup":501,"active":196,"paid":25},"cohort":{"signup":501,"active":200,"paid":27}},"affiliates":{"inputs":{"partners":40,"visits_per_partner":115,"commission_rate":0.2966},"steps":{"visit":4697,"signup":231,"active":125,"paid":30}},"seo":{"inputs":{"sessions":30616},"steps":{"visit":29444,"signup":590,"active":269,"paid":28}},"referral":{"inputs":{"referral_rate":0.0042,"reward_per_referral":20},"steps":{"visit":16,"signup":9,"active":7,"paid":3}}},"global":{"new_paid":160,"churned_paid":170,"paid_end":3926,"new_mrr":6250,"expansion":1708,"contraction":667,"churned_mrr":7249,"mrr_end":155001,"revenue":155001},"costs":{"agency":3000,"creative":2397,"articles":4000,"tools":1531,"team":18000,"hosting":5071}},"2026-09":{"closed":true,"fetched_at":"2026-10-02T08:00:00Z","channels":{"search":{"inputs":{"budget":20707,"cpc":1.46},"steps":{"visit":12674,"signup":723,"active":360,"paid":73},"cohort":{"signup":723,"active":367,"paid":79}},"social":{"inputs":{"budget":14376,"cpc":0.85},"steps":{"visit":15630,"signup":538,"active":180,"paid":29},"cohort":{"signup":538,"active":184,"paid":31}},"affiliates":{"inputs":{"partners":40,"visits_per_partner":121,"commission_rate":0.287},"steps":{"visit":5181,"signup":224,"active":124,"paid":27}},"seo":{"inputs":{"sessions":32517},"steps":{"visit":33092,"signup":677,"active":305,"paid":36}},"referral":{"inputs":{"referral_rate":0.0038,"reward_per_referral":19},"steps":{"visit":16,"signup":9,"active":6,"paid":3}}},"global":{"new_paid":168,"churned_paid":169,"paid_end":3925,"new_mrr":6376,"expansion":1869,"contraction":617,"churned_mrr":6915,"mrr_end":155714,"revenue":155714},"costs":{"agency":3000,"creative":2238,"articles":4000,"tools":1557,"team":18000,"hosting":5062}},"2026-10":{"closed":true,"fetched_at":"2026-11-02T08:00:00Z","channels":{"search":{"inputs":{"budget":18807,"cpc":1.44},"steps":{"visit":12248,"signup":821,"active":341,"paid":75},"cohort":{"signup":821,"active":348,"paid":81}},"social":{"inputs":{"budget":14439,"cpc":0.95},"steps":{"visit":17032,"signup":551,"active":177,"paid":33},"cohort":{"signup":551,"active":181,"paid":36}},"affiliates":{"inputs":{"partners":39,"visits_per_partner":121,"commission_rate":0.2839},"steps":{"visit":4850,"signup":250,"active":113,"paid":28}},"seo":{"inputs":{"sessions":30206},"steps":{"visit":33379,"signup":671,"active":303,"paid":34}},"referral":{"inputs":{"referral_rate":0.0042,"reward_per_referral":19},"steps":{"visit":15,"signup":10,"active":6,"paid":3}}},"global":{"new_paid":173,"churned_paid":177,"paid_end":3921,"new_mrr":6991,"expansion":2050,"contraction":736,"churned_mrr":7050,"mrr_end":156969,"revenue":156969},"costs":{"agency":3000,"creative":2420,"articles":4000,"tools":1462,"team":20500,"hosting":5318}},"2026-11":{"closed":true,"fetched_at":"2026-12-02T08:00:00Z","channels":{"search":{"inputs":{"budget":20929,"cpc":1.42},"steps":{"visit":13264,"signup":732,"active":351,"paid":73},"cohort":{"signup":732,"active":358,"paid":79}},"social":{"inputs":{"budget":15405,"cpc":0.89},"steps":{"visit":16271,"signup":515,"active":211,"paid":29},"cohort":{"signup":515,"active":215,"paid":31}},"affiliates":{"inputs":{"partners":41,"visits_per_partner":125,"commission_rate":0.3151},"steps":{"visit":4569,"signup":229,"active":134,"paid":34}},"seo":{"inputs":{"sessions":33227},"steps":{"visit":31414,"signup":683,"active":271,"paid":35}},"referral":{"inputs":{"referral_rate":0.004,"reward_per_referral":19},"steps":{"visit":17,"signup":11,"active":7,"paid":3}}},"global":{"new_paid":174,"churned_paid":170,"paid_end":3925,"new_mrr":6801,"expansion":1769,"contraction":630,"churned_mrr":7097,"mrr_end":157812,"revenue":157812},"costs":{"agency":3000,"creative":2362,"articles":4000,"tools":1538,"team":20500,"hosting":4954}},"2026-12":{"closed":false,"fetched_at":"2026-12-16T08:00:00Z","channels":{"search":{"inputs":{"budget":10400}}}}}};
+/*
+ * The budget dashboard. The engine's functions (run, compute, applyInitiatives, ...) are
+ * inlined above this script by scripts/build.mjs. SAMPLE is the invented model shown when
+ * the page has no database to read.
+ *
+ * Every value from the model is data, never markup: it reaches the page through esc() or
+ * textContent.
+ */
+{
+  // ---------------------------------------------------------------- helpers
+
+  const $ = (id) => document.getElementById(id);
+  const esc = (v) =>
+    String(v ?? '').replace(
+      /[&<>"']/g,
+      (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+    );
+  const SERIES = ['--s1', '--s2', '--s3', '--s4', '--s5', '--s6', '--s7', '--s8'];
+  const CATEGORIES = ['media', 'agencies', 'tools', 'content', 'team', 'other'];
+  const CATEGORY_LABEL = {
+    media: 'Media',
+    agencies: 'Agencies',
+    tools: 'Tools',
+    content: 'Content',
+    team: 'Team',
+    other: 'Other',
+  };
+  /** Each cost category keeps its colour on every channel. */
+  const CATEGORY_COLOR = {
+    media: '--s1',
+    agencies: '--s2',
+    tools: '--s3',
+    content: '--s4',
+    team: '--s7',
+    other: '--s6',
+  };
+  const STATUS_LABEL = {
+    idea: 'Idea',
+    planned: 'Planned',
+    in_progress: 'In progress',
+    shipped: 'Shipped',
+    dropped: 'Dropped',
+  };
+  const DRIVER_LABEL = {
+    media_budget: 'Media budget',
+    partner_count: 'Partner count',
+    headcount: 'Headcount',
+    traffic: 'Traffic',
+    existing_base: 'Existing base',
+  };
+  const INPUT_LABEL = {
+    budget: 'Budget',
+    cpc: 'Cost per click',
+    partners: 'Active partners',
+    visits_per_partner: 'Visits per partner',
+    commission_rate: 'Commission rate',
+    reps: 'Reps',
+    meetings_per_rep: 'Meetings per rep',
+    meeting_to_lead: 'Meeting to lead',
+    cost_per_rep: 'Cost per rep',
+    sessions: 'Sessions',
+    referral_rate: 'Referral rate',
+    reward_per_referral: 'Reward per referral',
+  };
+  const GLOBAL_LABEL = {
+    churn: 'Monthly churn',
+    arpu_new: 'ARPU of new users',
+    expansion_rate: 'Expansion rate',
+    contraction_rate: 'Contraction rate',
+    cogs_pct: 'COGS, % of revenue',
+    cogs_per_paid: 'COGS per paid user',
+  };
+  const RATE_LIKE = /rate|churn|pct|meeting_to_lead/;
+  const MONEY_LIKE = /budget|cpc|cost|reward|arpu|per_paid/;
+
+  let data = null;
+  let money = null;
+  let moneyShort = null;
+  const num = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
+  const num1 = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
+  const fmt = {
+    money: (v) => (v === null || v === undefined ? '–' : money.format(v)),
+    short: (v) => (v === null || v === undefined ? '–' : moneyShort.format(v)),
+    count: (v) => (v === null || v === undefined ? '–' : num.format(v)),
+    pct: (v) => (v === null || v === undefined ? '–' : `${num1.format(v * 100)}%`),
+    ratio: (v) => (v === null || v === undefined ? '–' : `${num1.format(v)}×`),
+    months: (v) => (v === null || v === undefined ? '–' : `${num1.format(v)} mo`),
+  };
+  const monthName = (m, long = false) => {
+    const [y, mm] = m.split('-').map(Number);
+    return new Date(y, mm - 1, 1).toLocaleDateString(undefined, {
+      month: 'short',
+      year: long ? 'numeric' : '2-digit',
+    });
+  };
+  const sumOf = (xs) => xs.reduce((a, b) => a + b, 0);
+  const driverValue = (path, v) =>
+    RATE_LIKE.test(path) ? fmt.pct(v) : MONEY_LIKE.test(path) ? fmt.money(v) : fmt.count(v);
+
+  // ---------------------------------------------------------------- state
+
+  const state = {
+    tab: 'overview',
+    view: 'forecast',
+    compare: 'fb',
+    version: null,
+    versionB: null,
+    scenario: '',
+    basis: 'action',
+    init: 'with',
+  };
+
+  function load(source) {
+    data = structuredClone(source);
+    data.initiatives ??= [];
+    data.scenarios ??= {};
+    data.actuals ??= {};
+    data.versions.sort((a, b) => a.number - b.number);
+    data.draft ??= structuredClone(data.versions.at(-1).assumptions);
+    const currency = data.structure.currency;
+    money = new Intl.NumberFormat(undefined, {
+      style: 'currency',
+      currency,
+      maximumFractionDigits: 0,
+    });
+    moneyShort = new Intl.NumberFormat(undefined, {
+      style: 'currency',
+      currency,
+      notation: 'compact',
+      maximumFractionDigits: 1,
+    });
+    state.version ??= data.versions.at(-1).number;
+    state.versionB ??= data.versions[0].number;
+  }
+
+  // ---------------------------------------------------------------- the model, computed
+
+  let M = null;
+
+  function versionOf(n) {
+    return data.versions.find((v) => v.number === n) ?? data.versions.at(-1);
+  }
+
+  function computeAll() {
+    const s = data.structure;
+    const scenario = state.scenario ? data.scenarios[state.scenario] : undefined;
+    const version = versionOf(scenario ? scenario.base : state.version);
+    const opts = {
+      scenario,
+      live: data.initiatives,
+      actuals: data.actuals,
+      withInitiatives: state.init !== 'baseline',
+      highOnly: state.init === 'high',
+    };
+    const budget = compute(s, version, 'budget', opts);
+    const forecast = compute(s, version, 'forecast', opts);
+    const forecastWith = compute(s, version, 'forecast', { ...opts, withInitiatives: true });
+    const forecastBase = compute(s, version, 'forecast', { ...opts, withInitiatives: false });
+    const versionB = compute(s, versionOf(state.versionB), 'budget', {
+      ...opts,
+      scenario: undefined,
+    });
+    const months = budget.months;
+    const closed = forecast.closed;
+    const closedIdx = months.map((_, i) => i).filter((i) => closed[i]);
+    M = { s, version, scenario, budget, forecast, forecastWith, forecastBase, versionB, months };
+    M.closedIdx = closedIdx;
+    M.lastClosed = closedIdx.at(-1) ?? -1;
+
+    // What each view shows: A, and B to compare against.
+    const actualOnly = { result: forecast, mask: closed };
+    const all = (result) => ({ result, mask: months.map(() => true) });
+    const labelV = (v) => `Budget v${v.number}`;
+    if (state.view === 'actual') M.pair = { A: actualOnly, a: 'Actual' };
+    else if (state.view === 'budget') M.pair = { A: all(budget), a: labelV(version) };
+    else if (state.view === 'forecast') M.pair = { A: all(forecast), a: 'Forecast' };
+    else if (state.compare === 'ab')
+      M.pair = {
+        A: actualOnly,
+        a: 'Actual',
+        B: { result: budget, mask: closed },
+        b: labelV(version),
+      };
+    else if (state.compare === 'fb')
+      M.pair = { A: all(forecast), a: 'Forecast', B: all(budget), b: labelV(version) };
+    else
+      M.pair = {
+        A: all(budget),
+        a: labelV(version),
+        B: all(versionB),
+        b: labelV(versionOf(state.versionB)),
+      };
+    // The months totals cover: closed months when actuals are in play alone.
+    M.scope =
+      state.view === 'actual' || (state.view === 'compare' && state.compare === 'ab')
+        ? closedIdx
+        : months.map((_, i) => i);
+  }
+
+  // ---------------------------------------------------------------- metrics
+
+  const last = (s) => s.funnel.steps.at(-1).id;
+
+  /** Sum a channel cost category, shared lines included. */
+  const categoryCost = (r, cat, i) =>
+    sumOf(Object.values(r.costs.byChannel).map((c) => c[cat]?.[i] ?? 0)) +
+    (r.costs.shared[cat]?.[i] ?? 0);
+  const acquisitionCost = (r, i) => sumOf(CATEGORIES.map((c) => categoryCost(r, c, i)));
+  const newPaid = (r, i) => {
+    if (state.basis === 'action') return r.global.newPaid[i];
+    const xs = M.s.channels.map((c) => r.channels[c.id].steps.registration[last(M.s)][i]);
+    return xs.includes(null) ? null : sumOf(xs);
+  };
+  const units = (r, i) => r.units.blended[state.basis][i];
+
+  /**
+   * kind: flow (sums over months), stock (the last month's value), or derived (computed
+   * from the totals of other metrics with `total`).
+   */
+  const METRICS = {
+    mrr_start: {
+      label: 'MRR at start',
+      kind: 'first',
+      f: 'money',
+      get: (r, i) => r.global.mrrStart[i],
+    },
+    new_mrr: { label: '+ New', kind: 'flow', f: 'money', get: (r, i) => r.global.newMrr[i] },
+    expansion: {
+      label: '+ Expansion',
+      kind: 'flow',
+      f: 'money',
+      get: (r, i) => r.global.expansion[i],
+    },
+    contraction: {
+      label: '− Contraction',
+      kind: 'flow',
+      f: 'money',
+      get: (r, i) => r.global.contraction[i],
+      lowerBetter: true,
+    },
+    churned_mrr: {
+      label: '− Churn',
+      kind: 'flow',
+      f: 'money',
+      get: (r, i) => r.global.churnedMrr[i],
+      lowerBetter: true,
+    },
+    mrr_end: { label: 'MRR at end', kind: 'stock', f: 'money', get: (r, i) => r.global.mrrEnd[i] },
+    revenue: { label: 'Revenue', kind: 'flow', f: 'money', get: (r, i) => r.global.revenue[i] },
+    cogs: {
+      label: 'Cost of revenue',
+      kind: 'flow',
+      f: 'money',
+      get: (r, i) => r.margin.cogs[i],
+      lowerBetter: true,
+    },
+    margin: { label: 'Gross margin', kind: 'flow', f: 'money', get: (r, i) => r.margin.amount[i] },
+    margin_pct: {
+      label: 'Gross margin %',
+      kind: 'derived',
+      f: 'pct',
+      get: (r, i) => r.margin.pct[i],
+      total: (t) => ratio(t.margin, t.revenue),
+    },
+    ...Object.fromEntries(
+      CATEGORIES.map((c) => [
+        `cost_${c}`,
+        {
+          label: CATEGORY_LABEL[c],
+          kind: 'flow',
+          f: 'money',
+          get: (r, i) => categoryCost(r, c, i),
+          lowerBetter: true,
+        },
+      ])
+    ),
+    acquisition: {
+      label: 'Acquisition cost',
+      kind: 'flow',
+      f: 'money',
+      get: acquisitionCost,
+      lowerBetter: true,
+    },
+    contribution: {
+      label: 'Contribution after acquisition',
+      kind: 'flow',
+      f: 'money',
+      get: (r, i) => r.margin.amount[i] - acquisitionCost(r, i),
+    },
+    new_paid: { label: 'New paid users', kind: 'flow', f: 'count', get: newPaid },
+    churned_paid: {
+      label: 'Churned paid users',
+      kind: 'flow',
+      f: 'count',
+      get: (r, i) => r.global.churnedPaid[i],
+      lowerBetter: true,
+    },
+    paid_end: {
+      label: 'Paid users at end',
+      kind: 'stock',
+      f: 'count',
+      get: (r, i) => r.global.paidEnd[i],
+    },
+    cost_per_paid: {
+      label: 'Cost per paid user',
+      kind: 'derived',
+      f: 'money',
+      get: (r, i) => ratio(acquisitionCost(r, i) + r.margin.cogs[i], r.global.paidEnd[i]),
+      total: (t) => ratio(t.acquisition + t.cogs, t.paid_end),
+      lowerBetter: true,
+    },
+    cac: {
+      label: 'Blended CAC',
+      kind: 'derived',
+      f: 'money',
+      get: (r, i) => units(r, i).cac,
+      total: (t) => ratio(t.acquisition, t.new_paid),
+      lowerBetter: true,
+    },
+    ltv: { label: 'LTV', kind: 'stock', f: 'money', get: (r, i) => units(r, i).ltv },
+    ltv_cac: {
+      label: 'LTV / CAC',
+      kind: 'derived',
+      f: 'ratio',
+      get: (r, i) => ratio(units(r, i).ltv, units(r, i).cac),
+      total: (t) => ratio(t.ltv, ratio(t.acquisition, t.new_paid)),
+    },
+    payback: {
+      label: 'Payback',
+      kind: 'derived',
+      f: 'months',
+      get: (r, i) => units(r, i).payback,
+      total: (t) => ratio(ratio(t.acquisition, t.new_paid), t.arpu * t.margin_pct),
+      lowerBetter: true,
+    },
+  };
+
+  /** A metric's value in month i of a view side, or null where the side doesn't show it. */
+  function cell(side, id, i) {
+    if (!side || !side.mask[i]) return null;
+    return METRICS[id].get(side.result, i);
+  }
+
+  /** A metric's total over the scope months for a view side. */
+  function total(side, id) {
+    if (!side) return null;
+    const idx = M.scope.filter((i) => side.mask[i]);
+    if (!idx.length) return null;
+    const totals = (key) => {
+      const m = METRICS[key];
+      const values = idx.map((i) => m.get(side.result, i));
+      if (m.kind === 'flow') return values.includes(null) ? null : sumOf(values);
+      if (m.kind === 'first') return values[0];
+      if (m.kind === 'stock') return values.at(-1);
+      return null;
+    };
+    const m = METRICS[id];
+    if (m.kind !== 'derived') return totals(id);
+    const t = new Proxy(
+      {},
+      {
+        get: (_, key) =>
+          key === 'arpu'
+            ? side.result.global.newMrr.reduce((a, v, i) => a + (idx.includes(i) ? v : 0), 0) /
+              (totals('new_paid') || 1)
+            : key === 'margin_pct'
+              ? ratio(totals('margin'), totals('revenue'))
+              : totals(key),
+      }
+    );
+    return m.total(t);
+  }
+
+  /** Variance badge: absolute and %, green when it's the good direction. */
+  function delta(a, b, id, small = false, against = M.pair.b) {
+    if (a === null || b === null || a === undefined || b === undefined) return '';
+    const m = METRICS[id] ?? {};
+    const diff = a - b;
+    const pct = ratio(diff, Math.abs(b));
+    if (diff === 0) return `<span class="delta">${small ? '±0%' : `on ${esc(against)}`}</span>`;
+    const good = m.lowerBetter ? diff < 0 : diff > 0;
+    const sign = diff > 0 ? '+' : '−';
+    const absText =
+      m.f === 'pct'
+        ? `${num1.format(Math.abs(diff) * 100)} pts`
+        : (fmt[m.f === 'money' ? 'short' : m.f] ?? fmt.count)(Math.abs(diff));
+    const text = small
+      ? `${sign}${pct === null ? absText : fmt.pct(Math.abs(pct))}`
+      : `${sign}${absText}${pct === null || m.f === 'pct' ? '' : ` (${sign}${fmt.pct(Math.abs(pct))})`} vs ${against}`;
+    return `<span class="delta ${good ? 'up' : 'down'}">${esc(text)}</span>`;
+  }
+
+  // ---------------------------------------------------------------- charts
+
+  const tip = $('tip');
+  function showTip(x, y, html) {
+    tip.innerHTML = html;
+    tip.hidden = false;
+    const w = tip.offsetWidth;
+    tip.style.left = `${Math.min(x + 14, innerWidth - w - 8)}px`;
+    tip.style.top = `${y + 14}px`;
+  }
+  const hideTip = () => (tip.hidden = true);
+
+  const charts = new Map();
+  const chartObserver = new ResizeObserver((entries) => {
+    for (const e of entries) charts.get(e.target)?.();
+  });
+  /** Draw an SVG chart now and again whenever it resizes. */
+  function mount(svg, draw) {
+    charts.set(svg, () => draw(svg, svg.clientWidth, svg.clientHeight));
+    chartObserver.observe(svg);
+    charts.get(svg)();
+  }
+
+  function niceMax(v) {
+    if (v <= 0) return 1;
+    const p = 10 ** Math.floor(Math.log10(v));
+    return [1, 2, 2.5, 5, 10].map((k) => k * p).find((k) => k >= v);
+  }
+
+  /**
+   * Line chart: series [{ name, color, values, dash, area }], one value per month (null skips).
+   * A shaded band marks closed months.
+   */
+  function lineChart(svg, { series, f = 'money' }) {
+    mount(svg, (el, W, H) => {
+      const pad = { l: 56, r: 12, t: 12, b: 28 };
+      const n = M.months.length;
+      const all = series.flatMap((s) => s.values).filter((v) => v !== null);
+      // A line needs no zero baseline: the range is the data's, padded and rounded.
+      const hi = Math.max(...all, 0);
+      const lo = Math.min(...all, hi);
+      const step = niceMax(((hi - lo) * 1.2) / 4 || hi / 4 || 1);
+      const bottom = Math.max(0, Math.floor((lo - (hi - lo) * 0.1) / step) * step);
+      const top = bottom + step * Math.max(1, Math.ceil((hi - bottom) / step));
+      const x = (i) => pad.l + ((W - pad.l - pad.r) * (i + 0.5)) / n;
+      const y = (v) => H - pad.b - ((H - pad.t - pad.b) * (v - bottom)) / (top - bottom);
+      const ticks = [];
+      for (let t = bottom; t <= top + step / 2; t += step) ticks.push(t);
+      const fmtAxis = f === 'money' ? fmt.short : fmt.count;
+      const closedW = M.lastClosed >= 0 ? x(M.lastClosed) + (W - pad.l - pad.r) / n / 2 - pad.l : 0;
+      let out = '';
+      if (closedW > 0)
+        out += `<rect x="${pad.l}" y="${pad.t}" width="${closedW}" height="${H - pad.t - pad.b}" fill="var(--plane)"/>`;
+      out += ticks
+        .map(
+          (t) =>
+            `<line x1="${pad.l}" x2="${W - pad.r}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)"/>` +
+            `<text x="${pad.l - 8}" y="${y(t) + 4}" text-anchor="end">${esc(fmtAxis(t))}</text>`
+        )
+        .join('');
+      const every = W < 520 ? 3 : W < 800 ? 2 : 1;
+      out += M.months
+        .map((m, i) =>
+          i % every
+            ? ''
+            : `<text x="${x(i)}" y="${H - 8}" text-anchor="middle">${esc(monthName(m))}</text>`
+        )
+        .join('');
+      for (const s of series) {
+        const pts = s.values.map((v, i) => (v === null ? null : [x(i), y(v)]));
+        const segs = [];
+        let cur = [];
+        pts.forEach((p) => (p ? cur.push(p) : (cur.length && segs.push(cur), (cur = []))));
+        if (cur.length) segs.push(cur);
+        for (const seg of segs) {
+          const d = seg
+            .map((p, k) => `${k ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`)
+            .join('');
+          if (s.area)
+            out += `<path d="${d}L${seg.at(-1)[0]},${y(bottom)}L${seg[0][0]},${y(bottom)}Z" fill="${s.color}" opacity="0.12"/>`;
+          out += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.width ?? 2}" stroke-linejoin="round" stroke-linecap="round"${s.dash ? ` stroke-dasharray="${s.dash}"` : ''}/>`;
+          if (seg.length === 1)
+            out += `<circle cx="${seg[0][0]}" cy="${seg[0][1]}" r="4" fill="${s.color}"/>`;
+        }
+      }
+      out += `<line id="${el.id}-x" y1="${pad.t}" y2="${H - pad.b}" stroke="var(--axis)" visibility="hidden"/>`;
+      out += `<rect x="${pad.l}" y="${pad.t}" width="${W - pad.l - pad.r}" height="${H - pad.t - pad.b}" fill="transparent" data-hit/>`;
+      el.innerHTML = out;
+      const hit = el.querySelector('[data-hit]');
+      const cross = el.querySelector(`[id="${el.id}-x"]`);
+      const move = (e) => {
+        const box = el.getBoundingClientRect();
+        const i = Math.max(
+          0,
+          Math.min(n - 1, Math.floor(((e.clientX - box.left - pad.l) / (W - pad.l - pad.r)) * n))
+        );
+        cross.setAttribute('x1', x(i));
+        cross.setAttribute('x2', x(i));
+        cross.setAttribute('visibility', 'visible');
+        const rows = series
+          .filter((s) => s.values[i] !== null)
+          .map((s) => `${esc(s.name)}: ${esc((fmt[f] ?? fmt.money)(s.values[i]))}`);
+        showTip(
+          e.clientX,
+          e.clientY,
+          `<b>${esc(monthName(M.months[i], true))}${M.forecast.closed[i] ? ', closed' : ''}</b>${rows.join('<br>')}`
+        );
+      };
+      hit.addEventListener('pointermove', move);
+      hit.addEventListener('pointerleave', () => {
+        cross.setAttribute('visibility', 'hidden');
+        hideTip();
+      });
+    });
+  }
+
+  /** Stacked bars per month: stacks [{ name, color, values }]. */
+  function stackChart(svg, { stacks, f = 'money' }) {
+    mount(svg, (el, W, H) => {
+      const pad = { l: 56, r: 12, t: 12, b: 28 };
+      const n = M.months.length;
+      const totals = M.months.map((_, i) => sumOf(stacks.map((s) => s.values[i] ?? 0)));
+      const top = niceMax(Math.max(...totals, 0) * 1.05);
+      const band = (W - pad.l - pad.r) / n;
+      const bw = Math.max(4, Math.min(36, band * 0.6));
+      const y = (v) => H - pad.b - ((H - pad.t - pad.b) * v) / top;
+      let out = [0, 0.5, 1]
+        .map(
+          (k) =>
+            `<line x1="${pad.l}" x2="${W - pad.r}" y1="${y(k * top)}" y2="${y(k * top)}" stroke="var(--line)"/>` +
+            `<text x="${pad.l - 8}" y="${y(k * top) + 4}" text-anchor="end">${esc(fmt.short(k * top))}</text>`
+        )
+        .join('');
+      const every = W < 520 ? 3 : W < 800 ? 2 : 1;
+      M.months.forEach((m, i) => {
+        const cx = pad.l + band * (i + 0.5);
+        let base = 0;
+        stacks.forEach((s, k) => {
+          const v = s.values[i];
+          if (!v) return;
+          const y0 = y(base);
+          const y1 = y(base + v);
+          const top = k === stacks.length - 1 || !stacks.slice(k + 1).some((t) => t.values[i]);
+          out += `<rect x="${cx - bw / 2}" y="${y1 + (base ? 1 : 0)}" width="${bw}" height="${Math.max(0, y0 - y1 - (base ? 1 : 0))}" rx="${top ? 3 : 0}" fill="${s.color}" ${M.forecast.closed[i] || state.view === 'budget' ? '' : 'opacity="0.75"'} data-i="${i}"/>`;
+          base += v;
+        });
+        if (!(i % every))
+          out += `<text x="${cx}" y="${H - 8}" text-anchor="middle">${esc(monthName(m))}</text>`;
+      });
+      out += M.months
+        .map(
+          (_, i) =>
+            `<rect x="${pad.l + band * i}" y="${pad.t}" width="${band}" height="${H - pad.t - pad.b}" fill="transparent" data-col="${i}"/>`
+        )
+        .join('');
+      el.innerHTML = out;
+      el.querySelectorAll('[data-col]').forEach((r) => {
+        r.addEventListener('pointermove', (e) => {
+          const i = Number(r.dataset.col);
+          const rows = stacks
+            .filter((s) => s.values[i])
+            .map((s) => `${esc(s.name)}: ${esc(fmt[f](s.values[i]))}`);
+          showTip(
+            e.clientX,
+            e.clientY,
+            `<b>${esc(monthName(M.months[i], true))}: ${esc(fmt[f](totals[i]))}</b>${rows.join('<br>')}`
+          );
+        });
+        r.addEventListener('pointerleave', hideTip);
+      });
+    });
+  }
+
+  const legend = (items) =>
+    `<div class="legend">${items
+      .map(
+        (s) =>
+          `<span><i class="${s.dash ? 'dash' : ''}" style="background:${s.color};color:${s.color}"></i>${esc(s.name)}</span>`
+      )
+      .join('')}</div>`;
+
+  const channelColor = (k) => `var(${SERIES[k % SERIES.length]})`;
+
+  // ---------------------------------------------------------------- overview
+
+  function renderOverview() {
+    const el = $('overview');
+    const end = M.months.length - 1;
+    const fc = M.forecast.global.mrrEnd[end];
+    const bd = M.budget.global.mrrEnd[end];
+    const diff = ratio(fc - bd, bd);
+    const lift = M.forecastWith.global.mrrEnd[end] - M.forecastBase.global.mrrEnd[end];
+    const direction = diff === null ? '' : diff >= 0 ? 'above' : 'below';
+    const included = data.initiatives.filter((x) => isIncluded(x)).length;
+    const headline =
+      diff === null
+        ? `Forecast MRR of ${fmt.short(fc)} by ${monthName(M.months[end], true)}`
+        : `Forecast MRR of ${fmt.short(fc)} by ${monthName(M.months[end], true)}, ${fmt.pct(Math.abs(diff))} ${direction} budget v${M.version.number}`;
+    const sub = `${M.closedIdx.length} of ${M.months.length} months closed. ${
+      included
+        ? `${included} planned initiative${included === 1 ? '' : 's'} ${lift >= 0 ? 'add' : 'remove'} ${fmt.short(Math.abs(lift))} of MRR by the end.`
+        : 'No initiatives planned.'
+    }`;
+
+    const kpis = ['revenue', 'mrr_end', 'paid_end', 'margin_pct', 'cac', 'ltv_cac', 'payback']
+      .map((id) => {
+        const a = total(M.pair.A, id);
+        const b = total(M.pair.B, id);
+        return `<div class="kpi"><span>${esc(METRICS[id].label)}</span><b>${esc((fmt[METRICS[id].f] ?? fmt.money)(a))}</b>${delta(a, b, id)}</div>`;
+      })
+      .join('');
+    const scopeNote =
+      M.scope.length === M.months.length
+        ? `Totals over the full period, ${monthName(M.months[0], true)} to ${monthName(M.months[end], true)}.`
+        : M.scope.length
+          ? `Totals over the ${M.scope.length} closed months.`
+          : 'No closed month yet: actuals appear here once a month is closed.';
+
+    const lines = [
+      {
+        name: `Budget v${M.version.number}`,
+        color: 'var(--budget)',
+        dash: '6 4',
+        values: M.budget.global.mrrEnd,
+      },
+      {
+        name: 'Forecast',
+        color: 'var(--accent)',
+        area: true,
+        width: 3,
+        values: M.forecastWith.global.mrrEnd,
+      },
+      {
+        name: 'Forecast without initiatives',
+        color: 'var(--accent)',
+        dash: '2 4',
+        values: M.forecastBase.global.mrrEnd,
+      },
+      {
+        name: 'Actual',
+        color: 'var(--ink)',
+        width: 3,
+        values: M.forecast.global.mrrEnd.map((v, i) => (M.forecast.closed[i] ? v : null)),
+      },
+    ];
+
+    const side = M.pair.A;
+    const stacks = M.s.channels.map((c, k) => ({
+      name: c.name,
+      color: channelColor(k),
+      values: M.months.map((_, i) =>
+        side.mask[i] ? channelCost(side.result.costs, c.id, i) : null
+      ),
+    }));
+
+    const latest = M.lastClosed;
+    const varRows =
+      latest < 0
+        ? ''
+        : ['revenue', 'new_paid', 'acquisition', 'cac', 'margin_pct', 'paid_end']
+            .map((id) => {
+              const a = METRICS[id].get(M.forecast, latest);
+              const b = METRICS[id].get(M.budget, latest);
+              const f = fmt[METRICS[id].f] ?? fmt.money;
+              const d = delta(a, b, id, true, 'budget');
+              return `<tr><td>${esc(METRICS[id].label)}</td><td>${esc(f(a))}</td><td>${esc(f(b))}</td><td>${d}</td></tr>`;
+            })
+            .join('');
+
+    el.innerHTML = `
+      <div class="lede"><h2>${esc(headline)}</h2><p class="muted">${esc(sub)}</p></div>
+      <div class="kpis">${kpis}</div>
+      <p class="note">${esc(M.pair.a)}${M.pair.B ? ` against ${esc(M.pair.b)}` : ''}. ${esc(scopeNote)}</p>
+      <figure style="margin-top:20px">
+        <figcaption>MRR, month by month</figcaption>
+        ${legend(lines)}
+        <svg id="ch-mrr" class="chart big" role="img" aria-label="MRR by month: budget, forecast with and without initiatives, and actuals"></svg>
+        <p class="note">Shaded months are closed: they show actuals.</p>
+      </figure>
+      <div class="grid2">
+        <figure>
+          <figcaption>Spend by channel, ${esc(M.pair.a.toLowerCase())}</figcaption>
+          ${legend(stacks)}
+          <svg id="ch-spend" class="chart" role="img" aria-label="Fully loaded spend by channel per month"></svg>
+        </figure>
+        <figure>
+          <figcaption>${latest < 0 ? 'Latest closed month' : `${esc(monthName(M.months[latest], true))}, actual against budget v${M.version.number}`}</figcaption>
+          ${
+            latest < 0
+              ? '<p class="empty">No month is closed yet. Close a month in Settings once its actuals are final.</p>'
+              : `<div class="scroll"><table class="plain"><thead><tr><th>Figure</th><th>Actual</th><th>Budget</th><th>Variance</th></tr></thead><tbody>${varRows}</tbody></table></div>`
+          }
+        </figure>
+      </div>`;
+    lineChart($('ch-mrr'), { series: lines });
+    stackChart($('ch-spend'), { stacks });
+  }
+
+  // ---------------------------------------------------------------- business plan
+
+  const PLAN = [
+    [
+      'Revenue',
+      ['mrr_start', 'new_mrr', 'expansion', 'contraction', 'churned_mrr', 'mrr_end', 'revenue'],
+    ],
+    ['Gross margin', ['cogs', 'margin', 'margin_pct']],
+    ['Costs', [...CATEGORIES.map((c) => `cost_${c}`), 'acquisition', 'contribution']],
+    ['Users', ['new_paid', 'churned_paid', 'paid_end', 'cost_per_paid']],
+    ['Unit economics', ['cac', 'ltv', 'ltv_cac', 'payback']],
+  ];
+  const TOTAL_ROWS = new Set([
+    'mrr_end',
+    'revenue',
+    'margin',
+    'acquisition',
+    'contribution',
+    'paid_end',
+  ]);
+
+  function renderPlan() {
+    const el = $('plan');
+    const { A, B } = M.pair;
+    const head = M.months
+      .map(
+        (m, i) =>
+          `<th class="${M.forecast.closed[i] ? 'closed' : 'open'}">${esc(monthName(m))}${M.forecast.closed[i] ? ' ●' : ''}</th>`
+      )
+      .join('');
+    const body = PLAN.map(([title, ids]) => {
+      const rows = ids
+        .map((id) => {
+          const m = METRICS[id];
+          const f = fmt[m.f] ?? fmt.money;
+          const cells = M.months
+            .map((_, i) => {
+              const a = cell(A, id, i);
+              const b = cell(B, id, i);
+              return `<td>${esc(f(a))}${B ? `<small>${delta(a, b, id, true)}</small>` : ''}</td>`;
+            })
+            .join('');
+          const ta = total(A, id);
+          const tb = total(B, id);
+          return `<tr class="${TOTAL_ROWS.has(id) ? 'total' : ''}"><td>${esc(m.label)}</td>${cells}<td><b>${esc(f(ta))}</b>${B ? `<small>${delta(ta, tb, id, true)}</small>` : ''}</td></tr>`;
+        })
+        .join('');
+      return `<tr class="section"><td colspan="${M.months.length + 2}">${esc(title)}</td></tr>${rows}`;
+    }).join('');
+    el.innerHTML = `
+      <div class="lede"><h2>Business plan</h2>
+      <p class="muted">${esc(M.pair.a)}${B ? `, with the variance against ${esc(M.pair.b)} under each figure` : ''}. ● marks a closed month. ${esc(M.scope.length === M.months.length ? 'The last column covers the full period.' : `The last column covers the ${M.scope.length} closed months.`)}</p></div>
+      <div class="scroll"><table><thead><tr><th>${esc(M.s.currency)}</th>${head}<th>Total</th></tr></thead><tbody>${body}</tbody></table></div>
+      <p class="note" style="margin-top:12px">${esc(blendedNote())}</p>`;
+  }
+
+  const blendedNote = () =>
+    M.s.attribution?.first_touch
+      ? 'LTV, ROI and payback per channel use each channel’s own churn and ARPU where set.'
+      : 'Customer records carry no first-touch channel, so LTV, ROI and payback use blended churn and ARPU for every channel.';
+
+  // ---------------------------------------------------------------- channels
+
+  function initiativesOn(path) {
+    return data.initiatives.filter((x) => x.driver === path);
+  }
+  const chipFor = (x) =>
+    `<a class="chip" href="#initiatives" data-goto="${esc(x.id)}">${esc(x.name)}${isIncluded(x) ? '' : ' (not included)'}</a>`;
+
+  function renderChannels() {
+    const el = $('channels');
+    const { A, B } = M.pair;
+    const steps = M.s.funnel.steps;
+    const overlapPaths = new Set(M.forecast.initiatives.overlaps.map((o) => o.driver));
+    const cards = M.s.channels
+      .map((c, k) => {
+        const idx = M.scope.filter((i) => A.mask[i]);
+        const sumSide = (side, fn) => {
+          if (!side) return null;
+          const ix = M.scope.filter((i) => side.mask[i]);
+          if (!ix.length) return null;
+          const xs = ix.map((i) => fn(side.result, i));
+          return xs.includes(null) ? null : sumOf(xs);
+        };
+        const stepTotal = (side, s) =>
+          sumSide(side, (r, i) => r.channels[c.id].steps[state.basis][s][i]);
+        const cost = (side) => sumSide(side, (r, i) => channelCost(r.costs, c.id, i));
+        const paidA = stepTotal(A, last(M.s));
+        const paidB = stepTotal(B, last(M.s));
+        const costA = cost(A);
+        const costB = cost(B);
+        const lastI = idx.at(-1);
+        const u = lastI === undefined ? null : A.result.units.byChannel[c.id][state.basis][lastI];
+        const ltvA = u?.ltv ?? null;
+        const cacA = ratio(costA, paidA);
+        const cacB = ratio(costB, paidB);
+        const roiA = paidA === null || ltvA === null ? null : ratio(paidA * ltvA - costA, costA);
+        const blended = A.result.units.byChannel[c.id].blended;
+
+        // Waterfall: driver inputs, then each funnel step.
+        const inputs = DRIVERS[c.driver].inputs
+          .map((key) => {
+            const path = `channels.${c.id}.inputs.${key}`;
+            const series = A.result.channels[c.id].inputs[key] ?? [];
+            const xs = idx.map((i) => series[i]);
+            const v =
+              key === 'budget' || key === 'sessions'
+                ? sumOf(xs)
+                : xs.length
+                  ? sumOf(xs) / xs.length
+                  : null;
+            const chips = initiativesOn(path).map(chipFor).join('');
+            const warn = overlapPaths.has(path)
+              ? '<span class="chip warn">Initiatives overlap</span>'
+              : '';
+            return `<div class="row"><span>${esc(INPUT_LABEL[key] ?? key)}</span><span><b>${esc(driverValue(key, v))}</b>${key === 'budget' || key === 'sessions' ? '' : ' <span class="muted">average</span>'} ${chips}${warn}</span></div>`;
+          })
+          .join('');
+        const topA = stepTotal(A, steps[0].id) || 1;
+        const flow = steps
+          .map((s, j) => {
+            const a = stepTotal(A, s.id);
+            const b = stepTotal(B, s.id);
+            const prev = j ? stepTotal(A, steps[j - 1].id) : null;
+            const rate = j ? ratio(a, prev) : null;
+            const path = `channels.${c.id}.rates.${s.id}`;
+            const chips = j ? initiativesOn(path).map(chipFor).join('') : '';
+            const warn = overlapPaths.has(path)
+              ? '<span class="chip warn">Initiatives overlap</span>'
+              : '';
+            const w = a === null ? 0 : Math.max(0.5, (100 * a) / topA);
+            const wb = b === null ? 0 : Math.max(0.5, (100 * b) / topA);
+            return `<div class="row"><span>${esc(s.label)}${rate === null ? '' : `<br><span class="muted">${esc(fmt.pct(rate))} of ${esc(steps[j - 1].label.toLowerCase())}</span>`}</span>
+              <span><span class="bar">${B ? `<span class="fill ghost" style="width:${wb}%"></span>` : ''}<span class="fill" style="width:${w}%;background:${channelColor(k)};opacity:.35"></span><span class="val">${esc(fmt.count(a))}${B ? ` ${delta(a, b, 'new_paid', true)}` : ''}</span></span>${chips}${warn}</span></div>`;
+          })
+          .join('');
+        const cats = CATEGORIES.map((cat) => ({
+          cat,
+          v: sumOf(idx.map((i) => A.result.costs.byChannel[c.id][cat]?.[i] ?? 0)),
+        })).filter((x) => x.v > 0);
+        const catTotal = sumOf(cats.map((x) => x.v)) || 1;
+        const catColor = (cat) => `var(${CATEGORY_COLOR[cat]})`;
+        const catBar = cats
+          .map(
+            (x) =>
+              `<span title="${esc(CATEGORY_LABEL[x.cat])}: ${esc(fmt.money(x.v))}" style="width:${(100 * x.v) / catTotal}%;background:${catColor(x.cat)}"></span>`
+          )
+          .join('');
+        const catLegend = cats
+          .map(
+            (x) =>
+              `<span><i style="background:${catColor(x.cat)}"></i>${esc(CATEGORY_LABEL[x.cat])} ${esc(fmt.short(x.v))}</span>`
+          )
+          .join('');
+        return `<article class="card" id="ch-${esc(c.id)}">
+          <header><h3><span class="swatch" style="background:${channelColor(k)}"></span>${esc(c.name)}</h3><span class="muted">${esc(DRIVER_LABEL[c.driver])} driver</span></header>
+          <div class="kpis" style="margin:0">
+            <div class="kpi"><span>Fully loaded cost</span><b>${esc(fmt.money(costA))}</b>${delta(costA, costB, 'acquisition')}</div>
+            <div class="kpi"><span>New paid users</span><b>${esc(fmt.count(paidA))}</b>${delta(paidA, paidB, 'new_paid')}</div>
+            <div class="kpi"><span>CAC</span><b>${esc(fmt.money(cacA))}</b>${delta(cacA, cacB, 'cac')}</div>
+            <div class="kpi"><span>ROI${blended ? ', blended' : ''}</span><b>${esc(fmt.pct(roiA))}</b></div>
+            <div class="kpi"><span>Payback${blended ? ', blended' : ''}</span><b>${esc(fmt.months(u?.payback ?? null))}</b></div>
+          </div>
+          <div class="grid2" style="margin:0">
+            <div class="flow"><h3 style="font-size:16px">From driver to paid</h3>${inputs}${flow}</div>
+            <div class="flow"><h3 style="font-size:16px">Cost by category</h3><div class="stack-bar">${catBar || '<span class="muted">No cost</span>'}</div><div class="legend">${catLegend}</div></div>
+          </div>
+        </article>`;
+      })
+      .join('');
+    el.innerHTML = `
+      <div class="lede"><h2>Channels</h2>
+      <p class="muted">${esc(M.pair.a)}${M.pair.B ? `; the dashed outline is ${esc(M.pair.b)}` : ''}. ${esc(M.scope.length === M.months.length ? 'Totals over the full period.' : `Totals over the ${M.scope.length} closed months.`)} ${esc(blendedNote())}</p></div>
+      <div class="cards">${cards}</div>`;
+  }
+
+  // ---------------------------------------------------------------- initiatives
+
+  const driverOptions = () => {
+    const out = [];
+    for (const key of Object.keys(GLOBAL_LABEL))
+      out.push([`global.${key}`, `All: ${GLOBAL_LABEL[key]}`]);
+    for (const c of M.s.channels) {
+      for (const key of DRIVERS[c.driver].inputs)
+        out.push([`channels.${c.id}.inputs.${key}`, `${c.name}: ${INPUT_LABEL[key] ?? key}`]);
+      for (const s of M.s.funnel.steps.slice(1))
+        out.push([`channels.${c.id}.rates.${s.id}`, `${c.name}: to ${s.label.toLowerCase()}`]);
+    }
+    return out;
+  };
+  const driverName = (path) => driverOptions().find(([p]) => p === path)?.[1] ?? path;
+
+  /** The driver's actual value in a closed month, read from the forecast's closed months. */
+  function actualDriver(path) {
+    const r = M.forecast;
+    const steps = M.s.funnel.steps.map((s) => s.id);
+    return (month) => {
+      const i = M.months.indexOf(month);
+      if (i < 0 || !r.closed[i]) return null;
+      const p = path.split('.');
+      if (p[0] === 'channels' && p[2] === 'inputs')
+        return r.channels[p[1]].inputs[p[3]]?.[i] ?? null;
+      if (p[0] === 'channels' && p[2] === 'rates') {
+        const s = steps.indexOf(p[3]);
+        const a = r.channels[p[1]].steps.action;
+        return ratio(a[steps[s]][i], a[steps[s - 1]][i]);
+      }
+      const g = r.global;
+      return (
+        {
+          'global.churn': ratio(g.churnedPaid[i], g.paidStart[i]),
+          'global.arpu_new': ratio(g.newMrr[i], g.newPaid[i]),
+          'global.expansion_rate': ratio(g.expansion[i], g.mrrStart[i]),
+          'global.contraction_rate': ratio(g.contraction[i], g.mrrStart[i]),
+          'global.cogs_pct': ratio(r.margin.cogs[i], g.revenue[i]),
+        }[path] ?? null
+      );
+    };
+  }
+
+  /** MRR each initiative adds by the end of the period: the forecast with it, less without it. */
+  function impactOf(x) {
+    const s = M.s;
+    const version = versionOf(M.scenario ? M.scenario.base : state.version);
+    const opts = { scenario: M.scenario, live: data.initiatives, actuals: data.actuals };
+    const end = M.months.length - 1;
+    const without = { ...(M.scenario?.initiatives ?? {}), [x.id]: { include: false } };
+    const withIt = { ...(M.scenario?.initiatives ?? {}), [x.id]: { include: true } };
+    const run = (toggles) =>
+      compute(s, version, 'forecast', {
+        ...opts,
+        scenario: { ...(M.scenario ?? {}), initiatives: toggles },
+      }).global.mrrEnd[end];
+    return run(withIt) - run(without);
+  }
+
+  function renderInitiatives() {
+    const el = $('initiatives');
+    const list = data.initiatives;
+    const options = driverOptions();
+    const conflicts = M.forecast.initiatives.conflicts;
+    const overlaps = M.forecast.initiatives.overlaps;
+    const rows = list
+      .map((x, k) => {
+        const conflict = conflicts.find((c) => c.id === x.id);
+        const current = (field) => (field === 'change.type' ? x.change.type : x[field]);
+        const sel = (field, values, labels) =>
+          `<select data-k="${k}" data-f="${field}" aria-label="${field}">${values
+            .map(
+              (v, j) =>
+                `<option value="${esc(v)}"${current(field) === v ? ' selected' : ''}>${esc(labels[j])}</option>`
+            )
+            .join('')}</select>`;
+        const relative = x.change.type === 'relative';
+        const impact = impactOf(x);
+        return `<tr>
+          <td><input class="wide" data-k="${k}" data-f="name" value="${esc(x.name)}" aria-label="Name">${conflict ? `<span class="chip warn">Conflicts with ${esc(list.find((y) => y.id === conflict.with)?.name ?? conflict.with)}: left out</span>` : ''}</td>
+          <td><select data-k="${k}" data-f="driver" aria-label="Driver">${options.map(([p, l]) => `<option value="${esc(p)}"${p === x.driver ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></td>
+          <td><span class="change">${sel('change.type', ['relative', 'absolute'], ['By', 'To'])}
+            <input type="number" step="any" data-k="${k}" data-f="change.value" value="${esc(relative || RATE_LIKE.test(x.driver) ? +(x.change.value * 100).toFixed(4) : x.change.value)}" aria-label="Change">
+            <span class="muted">${relative || RATE_LIKE.test(x.driver) ? '%' : ''}</span></span></td>
+          <td><input type="month" data-k="${k}" data-f="start" value="${esc(x.start)}" aria-label="Start"></td>
+          <td><input type="number" min="0" step="1" data-k="${k}" data-f="ramp" value="${esc(x.ramp)}" aria-label="Ramp months"></td>
+          <td>${sel('confidence', ['low', 'medium', 'high'], ['Low', 'Medium', 'High'])}</td>
+          <td>${sel('status', Object.keys(STATUS_LABEL), Object.values(STATUS_LABEL))}</td>
+          <td><input data-k="${k}" data-f="owner" value="${esc(x.owner ?? '')}" aria-label="Owner"></td>
+          <td>${x.link && /^https:\/\//.test(x.link) ? `<a href="${esc(x.link)}" target="_blank" rel="noopener">Task</a>` : '<span class="muted">–</span>'}</td>
+          <td>${isIncluded(x) ? esc(fmt.short(impact)) : '<span class="muted">not included</span>'}</td>
+        </tr>`;
+      })
+      .join('');
+
+    // Timeline grouped by channel.
+    const n = M.months.length;
+    const pos = (m) => monthOffset(M.months[0], m);
+    const groups = [
+      ['All channels', 'global.'],
+      ...M.s.channels.map((c) => [c.name, `channels.${c.id}.`]),
+    ];
+    const timeline = groups
+      .map(([name, prefix]) => {
+        const items = list.filter((x) => x.driver.startsWith(prefix));
+        if (!items.length) return '';
+        return `<div class="group">${esc(name)}</div>${items
+          .map((x) => {
+            const s = Math.max(0, pos(x.start));
+            const full = Math.min(n, Math.max(0, pos(x.start) + x.ramp + 1));
+            if (s >= n)
+              return `<div class="row"><span>${esc(x.name)}</span><span class="muted">starts after the period</span></div>`;
+            const left = (100 * s) / n;
+            const ramp = (100 * Math.max(0, full - s)) / n;
+            const cls = isIncluded(x) ? x.confidence : 'off';
+            return `<div class="row"><span>${esc(x.name)} <span class="muted">${esc(STATUS_LABEL[x.status])}</span></span><span class="track" title="${esc(x.name)}: from ${esc(monthName(x.start, true))}, full effect after ${esc(x.ramp)} month${x.ramp === 1 ? '' : 's'}">
+              <span class="span ${cls}" style="left:${left}%;width:${100 - left}%;${cls === 'off' ? '' : `background:linear-gradient(90deg,transparent,var(--accent) ${ramp ? (100 * ramp) / (100 - left) : 0}%)`}"></span></span></div>`;
+          })
+          .join('')}`;
+      })
+      .join('');
+
+    // Expected vs observed.
+    const baseline = scenarioAssumptions(
+      versionOf(M.scenario ? M.scenario.base : state.version),
+      M.scenario ?? {}
+    );
+    const evo = list
+      .filter(
+        (x) => monthOffset(x.start, M.months[Math.max(0, M.lastClosed)]) >= 0 && M.lastClosed >= 0
+      )
+      .map((x) => {
+        const rows = expectedVsObserved(x, baseline, actualDriver(x.driver), M.months, overlaps);
+        if (!rows.length) return '';
+        const relative = x.change.type === 'relative';
+        const show = (v) => (relative ? fmt.pct(v) : driverValue(x.driver, v));
+        return rows
+          .map(
+            (r, j) =>
+              `<tr><td>${j ? '' : esc(x.name)}</td><td>${esc(monthName(r.month, true))}</td><td>${esc(show(r.expected))}</td><td>${esc(show(r.observed))}</td><td>${r.overlap ? '<span class="chip warn">Another initiative moves this driver</span>' : ''}</td></tr>`
+          )
+          .join('');
+      })
+      .join('');
+
+    const overlapList = [...new Set(overlaps.map((o) => o.driver))]
+      .map((d) => {
+        const ids = [...new Set(overlaps.filter((o) => o.driver === d).flatMap((o) => o.ids))];
+        return `<li>${esc(driverName(d))}: ${esc(ids.map((id) => list.find((x) => x.id === id)?.name ?? id).join(', '))}</li>`;
+      })
+      .join('');
+
+    el.innerHTML = `
+      <div class="lede"><h2>Initiatives</h2>
+      <p class="muted">Planned work and the driver it should move. The model works out the effect on users, revenue and margin. Planned, in progress and shipped initiatives count in the forecast; ideas and dropped ones don’t, unless a scenario includes them.</p></div>
+      <div class="scroll"><table class="edit plain"><thead><tr><th>Initiative</th><th>Driver</th><th>Change</th><th>Start</th><th>Ramp, months</th><th>Confidence</th><th>Status</th><th>Owner</th><th>Task</th><th>MRR by ${esc(monthName(M.months.at(-1)))}</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <div class="row-actions" style="margin:12px 0 32px"><button type="button" id="add-init">Add an initiative</button>
+      <span class="note">To add one in plain words and create its task, ask Claude: “add an initiative to cut paid search CPC 10% from March”.</span></div>
+      ${overlapList ? `<div class="panel"><h3>Overlapping estimates</h3><p class="muted">These drivers have more than one initiative in the same months. Their changes multiply: check they don’t count the same work twice.</p><ul>${overlapList}</ul></div>` : ''}
+      <div class="panel"><h3>Timeline</h3>
+        <div class="timeline">
+          <div class="row"><span></span><div class="months" style="--n:${n}">${M.months.map((m, i) => `<span>${i % 2 ? '' : esc(monthName(m))}</span>`).join('')}</div></div>
+          ${timeline || '<p class="empty">No initiatives yet.</p>'}
+        </div>
+        <p class="note">The bar fades in over the ramp and is solid from full effect. Paler bars are lower confidence; a dashed outline isn’t included.</p>
+      </div>
+      <div class="panel"><h3>Expected against observed</h3>
+        <p class="muted">Observed compares the driver’s actual value with the budget’s baseline. It shows what happened, not what caused it.</p>
+        ${evo ? `<div class="scroll"><table class="plain"><thead><tr><th>Initiative</th><th>Month</th><th>Expected</th><th>Observed</th><th></th></tr></thead><tbody>${evo}</tbody></table></div>` : '<p class="empty">Nothing to compare yet: no initiative has started in a closed month.</p>'}
+      </div>`;
+  }
+
+  function editInitiative(k, field, raw) {
+    const x = data.initiatives[k];
+    if (!x) return;
+    if (field === 'change.type') {
+      x.change = {
+        type: raw,
+        value: raw === 'relative' ? 0 : (expand(getAssumption(x.driver), M.months.length)[0] ?? 0),
+      };
+    } else if (field === 'change.value') {
+      const v = Number(raw);
+      if (!Number.isFinite(v)) return;
+      x.change.value = x.change.type === 'relative' || RATE_LIKE.test(x.driver) ? v / 100 : v;
+      if (x.change.type === 'relative' && x.change.value <= -1) x.change.value = -0.99;
+    } else if (field === 'ramp') x.ramp = Math.max(0, Math.round(Number(raw) || 0));
+    else if (field === 'start') {
+      if (/^\d{4}-\d{2}$/.test(raw)) x.start = raw;
+    } else if (field === 'owner') {
+      if (raw) x.owner = raw;
+      else delete x.owner;
+    } else x[field] = raw;
+    save('initiative', x);
+    refresh();
+  }
+
+  function getAssumption(path) {
+    return path
+      .split('.')
+      .reduce((o, k) => (o == null ? undefined : o[k]), versionOf(state.version).assumptions);
+  }
+
+  // ---------------------------------------------------------------- settings
+
+  function seriesInputs(path, value) {
+    const n = M.months.length;
+    const pct = RATE_LIKE.test(path);
+    const show = (v) => (pct ? +(v * 100).toFixed(4) : v);
+    if (!Array.isArray(value)) {
+      return `<input type="number" step="any" data-a="${esc(path)}" value="${esc(show(value ?? 0))}" aria-label="${esc(path)}"> ${pct ? '%' : ''}
+        <button type="button" data-vary="${esc(path)}">Vary by month</button>`;
+    }
+    return `<div class="scroll"><table><tr>${M.months.map((m) => `<th>${esc(monthName(m))}</th>`).join('')}</tr><tr>${expand(
+      value,
+      n
+    )
+      .map(
+        (v, i) =>
+          `<td><input type="number" step="any" data-a="${esc(path)}" data-i="${i}" value="${esc(show(v))}" aria-label="${esc(path)} ${esc(M.months[i])}"></td>`
+      )
+      .join('')}</tr></table></div>`;
+  }
+
+  function renderSettings() {
+    const el = $('assumptions');
+    const d = data.draft;
+    const next = data.versions.at(-1).number + 1;
+    const versions = data.versions
+      .map(
+        (v) =>
+          `<tr><td>v${esc(v.number)}</td><td>${esc(v.name)}</td><td>${esc(v.date)}</td><td style="white-space:normal;text-align:left">${esc(v.note ?? '')}</td><td>${esc(v.initiatives.length)}</td></tr>`
+      )
+      .join('');
+    const globals = Object.keys(GLOBAL_LABEL)
+      .map(
+        (key) =>
+          `<tr><td>${esc(GLOBAL_LABEL[key])}</td><td style="text-align:left">${seriesInputs(`global.${key}`, d.global[key])}</td></tr>`
+      )
+      .join('');
+    const channels = M.s.channels
+      .map((c) => {
+        const a = d.channels[c.id] ?? {};
+        const inputs = DRIVERS[c.driver].inputs
+          .map(
+            (key) =>
+              `<tr><td>${esc(INPUT_LABEL[key] ?? key)}</td><td style="text-align:left">${seriesInputs(`channels.${c.id}.inputs.${key}`, a.inputs?.[key])}</td></tr>`
+          )
+          .join('');
+        const rates = M.s.funnel.steps
+          .slice(1)
+          .map(
+            (s) =>
+              `<tr><td>To ${esc(s.label.toLowerCase())}</td><td style="text-align:left">${seriesInputs(`channels.${c.id}.rates.${s.id}`, a.rates?.[s.id])}</td></tr>`
+          )
+          .join('');
+        return `<tr class="section"><td colspan="2">${esc(c.name)} <span class="muted">${esc(DRIVER_LABEL[c.driver])}</span></td></tr>${inputs}${rates}`;
+      })
+      .join('');
+    const lines = M.s.cost_lines ?? [];
+    const budgetCosts = lines
+      .map(
+        (l) =>
+          `<tr><td>${esc(l.name)} <span class="muted">${esc(CATEGORY_LABEL[l.category] ?? 'Cost of revenue')}, ${esc(l.channel === 'shared' ? 'shared' : M.s.channels.find((c) => c.id === l.channel)?.name)}</span></td><td style="text-align:left">${seriesInputs(`costs.${l.id}`, d.costs?.[l.id])}</td></tr>`
+      )
+      .join('');
+    const actualCosts = lines
+      .map(
+        (l) =>
+          `<tr><td>${esc(l.name)}</td>${M.months
+            .map(
+              (m) =>
+                `<td><input type="number" step="any" data-cost="${esc(l.id)}" data-m="${esc(m)}" value="${esc(data.actuals[m]?.costs?.[l.id] ?? '')}" aria-label="${esc(l.name)} ${esc(m)}"></td>`
+            )
+            .join('')}</tr>`
+      )
+      .join('');
+    const monthRows = M.months
+      .map((m) => {
+        const a = data.actuals[m];
+        const status = a?.closed ? 'Closed' : a ? 'Open, partial actuals' : 'No actuals';
+        return `<tr><td>${esc(monthName(m, true))}</td><td style="text-align:left">${esc(status)}</td><td style="text-align:left">${esc(a?.fetched_at ? new Date(a.fetched_at).toLocaleString() : '–')}</td><td>${a ? `<button type="button" data-close="${esc(m)}">${a.closed ? 'Reopen' : 'Close'}</button>` : ''}</td></tr>`;
+      })
+      .join('');
+
+    el.innerHTML = `
+      <div class="lede"><h2>Settings</h2>
+      <p class="muted">The assumptions here are a draft for the next version. Locked versions never change: saving the draft creates v${esc(next)}.</p></div>
+
+      <div class="panel"><h3>Versions</h3>
+        <div class="scroll"><table class="plain"><thead><tr><th>Version</th><th>Name</th><th>Locked</th><th>Note</th><th>Initiatives</th></tr></thead><tbody>${versions}</tbody></table></div>
+        <form id="save-version" class="row-actions">
+          <label>Name <input id="v-name" required value="${esc(`${versionOf(state.version).name}, v${next}`)}"></label>
+          <label style="flex:1 1 260px">What changed <input id="v-note" required placeholder="Higher paid social budget from March"></label>
+          <button class="primary" type="submit">Lock as v${esc(next)}</button>
+        </form>
+      </div>
+
+      <div class="panel"><h3>Draft assumptions</h3>
+        <div class="scroll"><table class="edit plain"><tbody>
+          <tr class="section"><td colspan="2">All channels</td></tr>${globals}
+          ${channels}
+          <tr class="section"><td colspan="2">Budgeted costs, per month</td></tr>${budgetCosts}
+        </tbody></table></div>
+        <div class="row-actions"><button type="button" id="reset-draft">Start the draft again from v${esc(versionOf(state.version).number)}</button></div>
+      </div>
+
+      <div class="panel"><h3>Actual costs entered by hand</h3>
+        <p class="muted">For costs no connector reports: agency fees, tools, content, team. A month’s figure replaces the budgeted one once the month is closed.</p>
+        <div class="scroll"><table class="edit"><thead><tr><th>Cost line</th>${M.months.map((m) => `<th>${esc(monthName(m))}</th>`).join('')}</tr></thead><tbody>${actualCosts}</tbody></table></div>
+      </div>
+
+      <div class="panel"><h3>Months</h3>
+        <p class="muted">Close a month once its actuals are final. Closed months replace the forecast with actuals.</p>
+        <div class="scroll"><table class="plain"><thead><tr><th>Month</th><th>Status</th><th>Last refreshed</th><th></th></tr></thead><tbody>${monthRows}</tbody></table></div>
+      </div>
+
+      <div class="panel"><h3>Paste actuals as CSV</h3>
+        <p class="muted">One figure a line: <code>month,figure,value</code>. For example <code>2026-11,global.mrr_end,74200</code> or <code>2026-11,channels.search.steps.paid,71</code>.</p>
+        <textarea id="csv" aria-label="Actuals as CSV"></textarea>
+        <div class="row-actions"><button type="button" id="csv-apply">Add these actuals</button><span id="csv-result" class="note" role="status"></span></div>
+      </div>
+
+      <div class="panel"><h3>Export</h3>
+        <p class="muted">The whole model as JSON: structure, versions, initiatives, scenarios and actuals.</p>
+        <div class="row-actions"><button type="button" id="copy-json">Copy as JSON</button><span id="copy-result" class="note" role="status"></span></div>
+      </div>`;
+  }
+
+  function setDraft(path, index, raw) {
+    const pct = RATE_LIKE.test(path);
+    const v = Number(raw);
+    if (raw === '' || !Number.isFinite(v)) return;
+    const value = pct ? v / 100 : v;
+    const keys = path.split('.');
+    const leaf = keys.pop();
+    const parent = keys.reduce((o, k) => (o[k] ??= {}), data.draft);
+    if (index === undefined) parent[leaf] = value;
+    else {
+      const arr = expand(parent[leaf], M.months.length);
+      arr[Number(index)] = value;
+      parent[leaf] = arr;
+    }
+    save('draft', data.draft);
+  }
+
+  /** Apply `month,figure,value` lines to the actuals. Returns [applied, refused lines]. */
+  function applyCsv(text) {
+    let applied = 0;
+    const refused = [];
+    const allowed =
+      /^(global\.[a-z_]+|costs\.[a-z0-9_]+|channels\.[a-z0-9_]+\.(inputs|steps|cohort)\.[a-z0-9_]+|channels\.[a-z0-9_]+\.driver_cost)$/;
+    for (const line of text.split(/\r?\n/)) {
+      if (!line.trim() || /^month\s*,/i.test(line)) continue;
+      const [month, figure, value] = line.split(',').map((s) => s.trim());
+      const v = Number(value);
+      if (
+        !/^\d{4}-(0[1-9]|1[0-2])$/.test(month) ||
+        !allowed.test(figure ?? '') ||
+        !Number.isFinite(v)
+      ) {
+        refused.push(line);
+        continue;
+      }
+      const doc = (data.actuals[month] ??= { closed: false });
+      const keys = figure.split('.');
+      const leaf = keys.pop();
+      keys.reduce((o, k) => (o[k] ??= {}), doc)[leaf] = v;
+      save('actuals', month, doc);
+      applied++;
+    }
+    return [applied, refused];
+  }
+
+  // ---------------------------------------------------------------- persistence
+
+  /** Step 3 replaces this with the artifact database. In sample mode nothing is saved. */
+  function save() {}
+
+  // ---------------------------------------------------------------- controls and routing
+
+  const TABS = ['overview', 'plan', 'channels', 'initiatives', 'assumptions'];
+  const RENDER = {
+    overview: renderOverview,
+    plan: renderPlan,
+    channels: renderChannels,
+    initiatives: renderInitiatives,
+    assumptions: renderSettings,
+  };
+
+  function fillControls() {
+    const opts = (sel, items, value) => {
+      sel.innerHTML = items
+        .map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`)
+        .join('');
+      sel.value = String(value);
+    };
+    const versions = data.versions.map((v) => [v.number, `v${v.number}: ${v.name}`]);
+    opts($('c-version'), versions, state.version);
+    opts($('c-version-b'), versions, state.versionB);
+    opts(
+      $('c-scenario'),
+      [['', 'None'], ...Object.entries(data.scenarios).map(([id, s]) => [id, s.name])],
+      state.scenario
+    );
+    $('c-view').value = state.view;
+    $('c-compare').value = state.compare;
+    $('c-basis').value = state.basis;
+    $('c-init').value = state.init;
+    $('l-compare').hidden = state.view !== 'compare';
+    $('l-version-b').hidden = !(state.view === 'compare' && state.compare === 'vv');
+    $('c-version').disabled = Boolean(state.scenario);
+  }
+
+  function refresh() {
+    computeAll();
+    fillControls();
+    const v = versionOf(state.version);
+    $('name').textContent = M.scenario ? `${v.name}: ${M.scenario.name}` : v.name;
+    $('status').textContent =
+      `${M.s.channels.length} channels, ${monthName(M.months[0], true)} to ${monthName(M.months.at(-1), true)}. Budget v${M.version.number} locked ${M.version.date}.`;
+    $('basis-note').textContent =
+      state.basis === 'registration'
+        ? 'Registration month: conversions, CAC and ROI count each user in the month they registered. Spend, users, MRR and revenue don’t change.'
+        : 'Action month: conversions count in the month they happen.';
+    for (const t of TABS) {
+      $(t).hidden = t !== state.tab;
+      document
+        .querySelector(`.tabs a[href="#${t}"]`)
+        .toggleAttribute('aria-current', t === state.tab);
+      if (t === state.tab)
+        document.querySelector(`.tabs a[href="#${t}"]`).setAttribute('aria-current', 'page');
+    }
+    for (const svg of charts.keys()) chartObserver.unobserve(svg);
+    charts.clear();
+    hideTip();
+    RENDER[state.tab]();
+    window.claude?.hot?.snapshot?.(() => ({ state }));
+  }
+
+  function route() {
+    const tab = location.hash.slice(1);
+    state.tab = TABS.includes(tab) ? tab : 'overview';
+    refresh();
+  }
+
+  $('controls').addEventListener('change', (e) => {
+    const t = e.target;
+    if (t.id === 'c-view') state.view = t.value;
+    if (t.id === 'c-compare') state.compare = t.value;
+    if (t.id === 'c-version') state.version = Number(t.value);
+    if (t.id === 'c-version-b') state.versionB = Number(t.value);
+    if (t.id === 'c-scenario') state.scenario = t.value;
+    if (t.id === 'c-basis') state.basis = t.value;
+    if (t.id === 'c-init') state.init = t.value;
+    refresh();
+  });
+  $('controls').addEventListener('submit', (e) => e.preventDefault());
+
+  document.querySelector('main').addEventListener('change', (e) => {
+    const t = e.target;
+    if (t.dataset.f !== undefined) editInitiative(Number(t.dataset.k), t.dataset.f, t.value);
+    else if (t.dataset.a !== undefined) {
+      setDraft(t.dataset.a, t.dataset.i, t.value);
+    } else if (t.dataset.cost !== undefined) {
+      const doc = (data.actuals[t.dataset.m] ??= { closed: false });
+      doc.costs ??= {};
+      if (t.value === '') delete doc.costs[t.dataset.cost];
+      else if (Number.isFinite(Number(t.value))) doc.costs[t.dataset.cost] = Number(t.value);
+      save('actuals', t.dataset.m, doc);
+      computeAll();
+    }
+  });
+
+  document.querySelector('main').addEventListener('click', async (e) => {
+    const t = e.target.closest('button, a[data-goto]');
+    if (!t) return;
+    if (t.dataset.goto) return;
+    if (t.dataset.vary) {
+      const path = t.dataset.vary;
+      const keys = path.split('.');
+      const leaf = keys.pop();
+      const parent = keys.reduce((o, k) => (o[k] ??= {}), data.draft);
+      parent[leaf] = expand(parent[leaf], M.months.length);
+      save('draft', data.draft);
+      return refresh();
+    }
+    if (t.dataset.close) {
+      const doc = data.actuals[t.dataset.close];
+      doc.closed = !doc.closed;
+      save('actuals', t.dataset.close, doc);
+      return refresh();
+    }
+    if (t.id === 'add-init') {
+      let n = data.initiatives.length + 1;
+      while (data.initiatives.some((x) => x.id === `initiative_${n}`)) n++;
+      const firstOpen = M.months[M.lastClosed + 1] ?? M.months.at(-1);
+      const x = {
+        id: `initiative_${n}`,
+        name: 'New initiative',
+        driver: `channels.${M.s.channels[0].id}.inputs.${DRIVERS[M.s.channels[0].driver].inputs[0]}`,
+        change: { type: 'relative', value: 0.1 },
+        start: firstOpen,
+        ramp: 0,
+        confidence: 'medium',
+        status: 'idea',
+      };
+      data.initiatives.push(x);
+      save('initiative', x);
+      return refresh();
+    }
+    if (t.id === 'reset-draft') {
+      data.draft = structuredClone(versionOf(state.version).assumptions);
+      save('draft', data.draft);
+      return refresh();
+    }
+    if (t.id === 'csv-apply') {
+      const [n, refused] = applyCsv($('csv').value);
+      refresh();
+      $('csv-result').textContent =
+        `${n} figure${n === 1 ? '' : 's'} added.${refused.length ? ` ${refused.length} line${refused.length === 1 ? '' : 's'} not understood: ${refused.slice(0, 3).join(' | ')}` : ''}`;
+      return;
+    }
+    if (t.id === 'copy-json') {
+      const { draft, ...model } = data;
+      try {
+        await navigator.clipboard.writeText(JSON.stringify(model, null, 2));
+        $('copy-result').textContent = 'Copied.';
+      } catch {
+        $('copy-result').textContent = 'This viewer doesn’t allow copying.';
+      }
+    }
+  });
+
+  document.querySelector('main').addEventListener('submit', (e) => {
+    if (e.target.id !== 'save-version') return;
+    e.preventDefault();
+    const number = data.versions.at(-1).number + 1;
+    const version = lockVersion(
+      {
+        number,
+        name: $('v-name').value.trim() || `Budget v${number}`,
+        note: $('v-note').value.trim(),
+        author: 'You',
+        date: new Date().toLocaleDateString('en-CA'),
+      },
+      data.draft,
+      data.initiatives
+    );
+    data.versions.push(version);
+    save('version', version);
+    state.version = number;
+    refresh();
+  });
+
+  $('c-refresh').addEventListener('click', () => {});
+  addEventListener('hashchange', route);
+
+  // ---------------------------------------------------------------- boot
+
+  function start(saved) {
+    load(SAMPLE);
+    if (saved?.state) Object.assign(state, saved.state);
+    $('sample').hidden = false;
+    $('c-refresh').disabled = true;
+    $('c-refresh').title = 'Sample data has no connectors to refresh from.';
+    route();
+  }
+  const hot = window.claude?.hot;
+  if (hot?.ready) hot.ready(start);
+  else start(hot?.data ?? {});
+}
+
+    </script>
+  </body>
+</html>
