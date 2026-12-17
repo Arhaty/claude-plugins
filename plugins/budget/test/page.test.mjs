@@ -18,9 +18,17 @@ import {
 import { PLUGIN, schema } from './helpers.mjs';
 
 const html = readFileSync(join(PLUGIN, 'assets', 'dashboard.html'), 'utf8');
-const script = html.match(/<script>([\s\S]*)<\/script>/)[1];
+// The page's one inline script, by position: this reads the page we build, it filters nothing.
+const open = html.indexOf('<script>');
+const close = html.lastIndexOf('</script>');
+const script = html.slice(open + '<script>'.length, close);
 
 describe('dashboard.html', () => {
+  it('has exactly one script element, inline', () => {
+    assert.equal(html.split('<script').length - 1, 1);
+    assert.ok(open > 0 && close > open);
+  });
+
   it('matches its sources: run node scripts/build.mjs after a change', () => {
     assert.ok(assemble() === html, 'assets/dashboard.html is out of date');
   });
