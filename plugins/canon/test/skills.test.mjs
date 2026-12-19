@@ -385,6 +385,14 @@ describe('the autonomous flow', () => {
     expect(define).toMatch(/Answering it does not add a review round/);
   });
 
+  it('asks in setup whether specs take the issue name, only with a tracker', () => {
+    const setup = skill('setup');
+    expect(setup).toMatch(
+      /\*\*Whether specs take the issue's name\*\* \(`specs\.naming`: `"issue"`\)/
+    );
+    expect(setup).toMatch(/Specs\s+already numbered keep their names/);
+  });
+
   it('asks about the flow in setup with no as the default, and pickup only with a tracker', () => {
     expect(setup).toMatch(
       /\*\*Whether Claude reviews specs and builds approved issues on its own\.\*\* Default no/

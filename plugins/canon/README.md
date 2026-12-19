@@ -339,8 +339,12 @@ block changes any of the three:
 "specs": { "naming": "branch", "archive": "tracker", "commitWhileDrafting": false }
 ```
 
-- **`naming: "branch"`** names the file after its branch, `docs/specs/abc-123-rate-limit.md`,
-  with no number.
+- **`naming: "branch"`** names the file after its branch, `docs/specs/feat-abc-123-rate-limit.md`
+  for `feat/abc-123-rate-limit`, with no number.
+- **`naming: "issue"`** names the file after its tracker issue, `docs/specs/abc-123-rate-limit.md`,
+  with no number, branch prefix or user name. Specs drafted in parallel never collide, and the
+  name says which issue a spec belongs to. A spec numbered before the switch keeps its name.
+  Needs a tracker.
 - **`archive: "tracker"`** makes the issue the archive: `/canon:staging` posts the spec to it as a
   comment, then deletes the file in a commit that merges with the work, so `docs/specs/` only holds
   work in flight. If the post fails it stops and deletes nothing. Needs a tracker.

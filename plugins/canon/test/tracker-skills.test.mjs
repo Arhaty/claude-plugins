@@ -3,6 +3,7 @@
  * rewording is fine, and dropping a rule or a refusal fails here.
  */
 
+import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -122,6 +123,40 @@ describe('the spec settings in the skills', () => {
   it('names a spec after its branch when asked, with no number', () => {
     expect(reference).toContain('spec="docs/specs/$(git branch --show-current | tr / -).md"');
     expect(reference).toMatch(/`\/canon:define` takes no number/);
+  });
+
+  it('names a spec after its issue when asked, with no number, prefix or user name', () => {
+    expect(reference).toMatch(
+      /- \*\*`issue`\*\*, which needs a `tracker` block: `docs\/specs\/<id>-<slug>\.md`/
+    );
+    expect(reference).toContain('spec="docs/specs/<id>${branch#*<id>}.md"');
+    expect(reference).toMatch(
+      /`user\/abc-123-rate-limit-reset` all write `docs\/specs\/abc-123-rate-limit-reset\.md`/
+    );
+    expect(reference).toMatch(/\*\*A branch cut before the switch\*\* keeps its\s+numbered spec/);
+    expect(reference).toMatch(/`docs: approve spec ABC-123`/);
+    expect(reference).toContain('grep -E ": docs/specs/(archive/)?<id>[-.]"');
+    expect(read('references/tracker.md')).toMatch(
+      /with `"issue"` it is `docs\/specs\/abc-123-<slug>\.md`/
+    );
+  });
+
+  it('resolves the issue spec path from any branch shape the tracker allows', () => {
+    const resolve = (branch) =>
+      spawnSync(
+        'bash',
+        ['-c', 'branch="$1"; printf %s "docs/specs/abc-123${branch#*abc-123}.md"', '_', branch],
+        {
+          encoding: 'utf8',
+        }
+      ).stdout;
+    for (const branch of [
+      'feat/abc-123-rate-limit-reset',
+      'abc-123-rate-limit-reset',
+      'user/abc-123-rate-limit-reset',
+    ]) {
+      expect(resolve(branch), branch).toBe('docs/specs/abc-123-rate-limit-reset.md');
+    }
   });
 
   it('posts the spec to the issue before deleting it, and never deletes one not posted', () => {

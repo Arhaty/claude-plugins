@@ -72,9 +72,10 @@ request body to fix, and a status set by hand hides it. The client refuses them 
     branch from the issue alone that way. Find it with
     `git branch -a --list "<branchName>" "origin/<branchName>"`. An empty `branchName` is a stop:
     say so, never make one up.
-- **The spec** keeps its number, `docs/specs/NNN-<slug>.md`, and carries the identifier on an
-  `**Issue:** ABC-123` line directly under its `**Status:**` line, or under the H1 when it has
-  none. Commands find it by that prefix.
+- **The spec** keeps its number, `docs/specs/NNN-<slug>.md`, unless `specs.naming` names it
+  otherwise: with `"issue"` it is `docs/specs/abc-123-<slug>.md`, as `specs.md` says. Either way
+  it carries the identifier on an `**Issue:** ABC-123` line directly under its `**Status:**`
+  line, or under the H1 when it has none. Commands find it by that prefix.
 - **Commit bodies** carry `Part of ABC-123` beside `Spec: NNN`. It links the commit and moves
   nothing.
 - **The pull request body** carries `Fixes ABC-123` on a line of its own from the moment it opens.
