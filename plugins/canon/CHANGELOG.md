@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.0](https://github.com/Arhaty/claude-plugins/compare/canon-v0.8.0...canon-v0.9.0) (2026-12-19)
+
+
+### Features
+
+* **canon:** name specs after their tracker issue ([#108](https://github.com/Arhaty/claude-plugins/issues/108)) ([da2e6a1](https://github.com/Arhaty/claude-plugins/commit/da2e6a1793852842ce2f14019e470cec2ab743f0))
+
 ## [0.8.0](https://github.com/Arhaty/claude-plugins/compare/canon-v0.7.0...canon-v0.8.0) (2026-11-13)
 
 
