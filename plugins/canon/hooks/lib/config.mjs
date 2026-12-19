@@ -301,8 +301,11 @@ function specsErrors(specs, hasTracker) {
       errors.push(`\`specs.${key}\` must be one of: ${values.join(', ')}`);
     }
   };
-  oneOf('naming', ['number', 'branch']);
+  oneOf('naming', ['number', 'branch', 'issue']);
   oneOf('archive', ['repo', 'tracker']);
+  if (specs.naming === 'issue' && !hasTracker) {
+    errors.push('`specs.naming` "issue" needs a `tracker` block, whose issues name the specs');
+  }
   if (specs.archive === 'tracker' && !hasTracker) {
     errors.push('`specs.archive` "tracker" needs a `tracker` block to post the spec to');
   }

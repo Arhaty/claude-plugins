@@ -205,18 +205,27 @@ function loopValues({ tracker }) {
  */
 function specsValues({ specs, tracker, owner }) {
   const byBranch = specs?.naming === 'branch';
+  // Named after the issue only beside a tracker; the config check refuses it without one.
+  const byIssue = specs?.naming === 'issue' && Boolean(tracker);
   const toTracker = specs?.archive === 'tracker';
+  const id = byIssue ? tracker.team.toLowerCase() : '';
   return {
     spec: tracker ? `${tracker.team}-123` : byBranch ? '<branch>' : 'NNN',
-    specTitle: byBranch ? '<branch, each / as ->' : 'NNN',
-    specRules: byBranch ? 'naming' : 'numbering',
+    specTitle: byIssue ? `${tracker.team}-123` : byBranch ? '<branch, each / as ->' : 'NNN',
+    specRules: byBranch || byIssue ? 'naming' : 'numbering',
     statusLineRule: tracker
       ? "The `**Status:**` line\nis optional: the issue's status is the gate. A spec that has it keeps it directly under the H1,\nmirroring the issue: commands find it by that prefix."
       : 'The `**Status:**` line\nstays directly under the H1: commands find it by that prefix.',
-    specFile: byBranch ? '`<branch>.md`, the branch name with each `/` as `-`' : '`NNN-slug.md`',
-    specPath: byBranch
-      ? '`docs/specs/<branch>.md`, the branch name with each `/` as `-`'
-      : '`docs/specs/NNN-slug.md`',
+    specFile: byIssue
+      ? `\`${id}-123-slug.md\`, named after its issue`
+      : byBranch
+        ? '`<branch>.md`, the branch name with each `/` as `-`'
+        : '`NNN-slug.md`',
+    specPath: byIssue
+      ? `\`docs/specs/${id}-123-slug.md\`, named after its issue`
+      : byBranch
+        ? '`docs/specs/<branch>.md`, the branch name with each `/` as `-`'
+        : '`docs/specs/NNN-slug.md`',
     specArchive: toTracker
       ? 'When it ships, `/canon:staging` posts it to its issue and deletes it: the issue is the archive.'
       : '`archive/` holds the rest.',
@@ -224,28 +233,38 @@ function specsValues({ specs, tracker, owner }) {
       ? 'posts the spec to its issue, deletes it'
       : 'sets `shipped`, archives the spec',
     lifecycle: lifecycle(specs, tracker, owner),
-    specNaming: byBranch
+    specNaming: byIssue
       ? [
           '## Naming',
           '',
-          'A spec is named after its branch, with each `/` as `-`: `feat/rate-limit` writes',
-          '`docs/specs/feat-rate-limit.md`. There is no number. A file of that name already on another',
-          'remote branch is refused.',
+          'A spec is named after its issue: the identifier in lowercase, then the slug its branch carries.',
+          `\`feat/${id}-123-rate-limit-reset\` and \`${id}-123-rate-limit-reset\` both write`,
+          `\`docs/specs/${id}-123-rate-limit-reset.md\`. There is no number, prefix or user name, and the`,
+          'tracker gives each identifier out once, so two specs drafted at once never share a name. A',
+          'spec for the same issue already on another remote branch is refused.',
         ].join('\n')
-      : [
-          '## Numbering',
-          '',
-          ...(toTracker
-            ? [
-                'The next number is the highest three-digit prefix ever committed under `docs/specs/`, on any',
-                'branch, plus one: a shipped spec is deleted, and its number is never given out again. No',
-                '`spec-` prefix. A slug that is already taken is refused.',
-              ]
-            : [
-                'The next number is the highest three-digit prefix across `docs/specs/**` (active and archive, and',
-                'on other remote branches) plus one. No `spec-` prefix. A slug that is already taken is refused.',
-              ]),
-        ].join('\n'),
+      : byBranch
+        ? [
+            '## Naming',
+            '',
+            'A spec is named after its branch, with each `/` as `-`: `feat/rate-limit` writes',
+            '`docs/specs/feat-rate-limit.md`. There is no number. A file of that name already on another',
+            'remote branch is refused.',
+          ].join('\n')
+        : [
+            '## Numbering',
+            '',
+            ...(toTracker
+              ? [
+                  'The next number is the highest three-digit prefix ever committed under `docs/specs/`, on any',
+                  'branch, plus one: a shipped spec is deleted, and its number is never given out again. No',
+                  '`spec-` prefix. A slug that is already taken is refused.',
+                ]
+              : [
+                  'The next number is the highest three-digit prefix across `docs/specs/**` (active and archive, and',
+                  'on other remote branches) plus one. No `spec-` prefix. A slug that is already taken is refused.',
+                ]),
+          ].join('\n'),
     specArchiveRule: toTracker
       ? '`/canon:staging` posts the spec to its issue as a comment, then deletes it in a commit on the\nbranch before it merges: the issue is the archive,'
       : '`/canon:staging` sets `shipped` and `git mv`s the spec to `docs/specs/archive/` in a commit on the\nbranch before it merges,',
@@ -494,7 +513,8 @@ const SAMPLE_TRACKER = {
 function otherSettings(config) {
   const others = [];
   for (const tracker of [undefined, config.tracker ?? SAMPLE_TRACKER]) {
-    for (const naming of ['number', 'branch']) {
+    for (const naming of ['number', 'branch', 'issue']) {
+      if (naming === 'issue' && !tracker) continue;
       for (const archive of ['repo', 'tracker']) {
         for (const commitWhileDrafting of [true, false]) {
           const specs = { naming, archive, commitWhileDrafting };

@@ -118,6 +118,7 @@ describe('validate', () => {
     for (const specs of [
       {},
       { naming: 'branch' },
+      { naming: 'issue', archive: 'tracker' },
       { archive: 'tracker', commitWhileDrafting: false },
       { naming: 'number', archive: 'repo', commitWhileDrafting: true },
     ]) {
@@ -126,7 +127,7 @@ describe('validate', () => {
   });
 
   it.each([
-    [{ naming: 'slug' }, '`specs.naming` must be one of: number, branch'],
+    [{ naming: 'slug' }, '`specs.naming` must be one of: number, branch, issue'],
     [{ archive: 'linear' }, '`specs.archive` must be one of: repo, tracker'],
     [
       { commitWhileDrafting: 'no' },
@@ -190,6 +191,13 @@ describe('validate', () => {
     expect(validate({ ...valid(), claudeMd: 'no' })).toEqual([
       '`claudeMd` must be true or false, or left out',
     ]);
+  });
+
+  it('refuses naming specs after the issue with no tracker', () => {
+    expect(validate({ ...valid(), specs: { naming: 'issue' } })).toEqual([
+      '`specs.naming` "issue" needs a `tracker` block, whose issues name the specs',
+    ]);
+    expect(validate({ ...valid(), specs: { naming: 'branch' } })).toEqual([]);
   });
 
   it('refuses archiving to the tracker with no tracker', () => {

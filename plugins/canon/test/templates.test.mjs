@@ -682,6 +682,33 @@ describe('scaffold', () => {
     expect(template).not.toMatch(/NNN/);
   });
 
+  it('describes issue-named specs, with no number, prefix or user name', () => {
+    apply(root, { ...config(), tracker: TRACKER, specs: { naming: 'issue' } });
+    const claude = readFileSync(join(root, 'CLAUDE.md'), 'utf8');
+    expect(claude).toMatch(/`abc-123-slug\.md`, named after its issue\./);
+    expect(claude).toMatch(/`\/canon:build ABC-123`/);
+    expect(claude).not.toMatch(/NNN|<branch>/);
+    const readme = readFileSync(join(root, 'docs/specs/README.md'), 'utf8');
+    expect(readme).toMatch(/`docs\/specs\/abc-123-slug\.md`, named after its issue, on the branch/);
+    expect(readme).toMatch(/## Naming/);
+    expect(readme).toMatch(
+      /`feat\/abc-123-rate-limit-reset` and `abc-123-rate-limit-reset` both write/
+    );
+    expect(readme).toMatch(/two specs drafted at once never share a name/);
+    expect(readme).not.toMatch(/NNN|Numbering|<branch>/);
+    const template = readFileSync(join(root, 'docs/specs/_TEMPLATE.md'), 'utf8');
+    expect(template).toMatch(/# ABC-123 — /);
+    expect(template).toMatch(/the status lifecycle, naming and archive rules/);
+    expect(template).not.toMatch(/NNN/);
+  });
+
+  it('marks a numbered specs README stale once specs take the issue name', () => {
+    const tracked = { ...config(), tracker: TRACKER };
+    apply(root, tracked);
+    const renamed = { ...tracked, specs: { naming: 'issue' } };
+    expect(plan(root, renamed).find((s) => s.path === 'docs/specs/README.md').action).toBe('stale');
+  });
+
   it('records an approved API key command from a partial answers file', () => {
     const home = mkdtempSync(join(tmpdir(), 'canon-home-'));
     const answers = join(root, 'answers.json');

@@ -237,9 +237,9 @@
       "description": "Optional. Where a spec lives and how it ends; references/specs.md in the plugin has the detail. Leave it out for numbered specs, committed every round and archived in the repository.",
       "properties": {
         "naming": {
-          "enum": ["number", "branch"],
+          "enum": ["number", "branch", "issue"],
           "default": "number",
-          "description": "\"number\": docs/specs/NNN-<slug>.md. \"branch\": docs/specs/<branch>.md, named after the spec's branch with each / as -, and with no number."
+          "description": "\"number\": docs/specs/NNN-<slug>.md. \"branch\": docs/specs/<branch>.md, named after the spec's branch with each / as -, and with no number. \"issue\": docs/specs/<identifier>-<slug>.md, named after the spec's tracker issue, e.g. docs/specs/abc-123-rate-limit-reset.md, with no number, prefix or user. Needs a tracker block."
         },
         "archive": {
           "enum": ["repo", "tracker"],

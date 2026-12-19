@@ -151,6 +151,12 @@ file that exists and differs, and writes nothing until each one is approved by n
       own. A team with no status that fits `blocked`, or one of the others, needs one added in
       Linear first: say which, and wait.
    4. **The label prefix** for domain routing is `domain-` unless the owner names another.
+   5. **Whether specs take the issue's name** (`specs.naming`: `"issue"`):
+      `docs/specs/abc-123-<slug>.md` instead of `docs/specs/NNN-<slug>.md`. Recommend yes: two
+      sessions drafting at once can pick the same next number, while the tracker gives each
+      identifier out once, and the file name then says which issue it belongs to. Yes sets
+      `naming` in the `specs` block, keeping its other keys; no leaves the block as it is. Specs
+      already numbered keep their names.
 
 4. **Write the answers to a scratch file and plan.** The answers file is the full config:
 
@@ -173,8 +179,9 @@ file that exists and differs, and writes nothing until each one is approved by n
    out when the owner said no to both switches, and leave out a switch that is no; keep an
    existing `staleHours` as it is. `urls` may be left
    out too, or any URL in it: left out means none. Keep every other key an existing config has,
-   such as `branches.deleteAfterMerge` or the `specs` block, as it is: setup does not ask about
-   them, and dropping one changes what the skills do. With no `specs` block, leave it out.
+   such as `branches.deleteAfterMerge` or the rest of the `specs` block, as it is: setup does not
+   ask about them, and dropping one changes what the skills do. With no `specs` block and no
+   `"issue"` naming, leave it out.
 
    Write it outside the project (your scratchpad or `$TMPDIR`), then:
 

@@ -20,6 +20,35 @@ the skills describe, and the whole block left out is all of them: `naming` `"num
     name is too. A file of that name already on another remote branch is a stop.
   - **A command that takes a spec number** (`/canon:build`, `/canon:ship`, `/canon:review`) takes
     the issue identifier with a tracker, and the branch name without one.
+- **`issue`**, which needs a `tracker` block: `docs/specs/<id>-<slug>.md`, named after the
+  spec's issue, where `<id>` is the identifier in lowercase and `<slug>` is what the branch
+  carries after it. `feat/abc-123-rate-limit-reset`, `abc-123-rate-limit-reset` and
+  `user/abc-123-rate-limit-reset` all write `docs/specs/abc-123-rate-limit-reset.md`: no number,
+  no prefix and no user name. The tracker gives each identifier out once, so two specs drafted at
+  the same time never get the same name. There is no number:
+  - **Finding the branch's spec** is that one path, never the `'docs/specs/[0-9]*.md'` lookup,
+    with `<id>` from the issue, or from the branch name when no issue was given:
+    `branch=$(git branch --show-current); spec="docs/specs/<id>${branch#*<id>}.md"`. It exists,
+    committed, staged or untracked, or the branch has no spec. Where a skill reads "the one
+    active spec the branch adds", it is this file. **A branch cut before the switch** keeps its
+    numbered spec: when that path does not exist and the branch adds one
+    `docs/specs/[0-9]*.md`, that file is its spec, and no command renames it.
+  - **Wherever a skill says `NNN`**, in a commit subject, a `Spec: NNN` body line, the spec's H1
+    or a hand-back, use the identifier as the tracker writes it: `docs: approve spec ABC-123`,
+    `Spec: ABC-123`, `# ABC-123 — <Change name>`. The spec still carries its `**Issue:**` line.
+  - **`/canon:define` takes no number** and runs no slug check: the identifier is the name. A
+    spec for the same identifier anywhere else is a stop, naming the file and the branch it is
+    on:
+
+    ```bash
+    git fetch --prune origin
+    for ref in $(git for-each-ref --format='%(refname:short)' refs/remotes/origin); do
+      git ls-tree -r --name-only "$ref" -- docs/specs | sed "s|^|$ref: |"
+    done | grep -E ": docs/specs/(archive/)?<id>[-.]"
+    ```
+
+  - **A command that takes a spec number** (`/canon:build`, `/canon:ship`, `/canon:review`) takes
+    the issue identifier, as it does with any tracker.
 
 ## Drafting: `specs.commitWhileDrafting`
 
