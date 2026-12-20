@@ -17,7 +17,7 @@
     "validate": "claude plugin validate . --strict && for p in plugins/*/; do claude plugin validate \"$p\" --strict || exit 1; done"
   },
   "devDependencies": {
-    "@anthropic-ai/claude-code": "2.1.341",
+    "@anthropic-ai/claude-code": "2.1.351",
     "markdownlint-cli2": "0.24.2",
     "prettier": "3.10.3"
   }
