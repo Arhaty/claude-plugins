@@ -22,9 +22,16 @@ body:
       description: For a hook, the exact Bash command and the refusal text. Remove anything private.
       render: text
   - type: input
+    id: plugin
+    attributes:
+      label: Plugin
+      description: The plugin's name and version, from `/plugin`.
+    validations:
+      required: true
+  - type: input
     id: versions
     attributes:
       label: Versions
-      description: Output of `claude --version`, `node --version`, and the canon version from `/plugin`.
+      description: Output of `claude --version` and `node --version`.
     validations:
       required: true
