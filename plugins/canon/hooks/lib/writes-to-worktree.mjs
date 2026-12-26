@@ -29,7 +29,10 @@ const ALWAYS = [
   // not hide it. `git -c user.name=x commit` is how this repository's own commits
   // are made, and the guard could not see a single one of them.
   new RegExp(`\\b${GIT}\\s+(commit|apply|am|mv|rm|restore|revert|cherry-pick|rebase|merge)\\b`),
-  new RegExp(`\\b${GIT}\\s+checkout\\s+--`),
+  // Any long option, so `--ours`, `--patch` and `--force` count as well as a bare `--`.
+  // `--detach` moves HEAD and overwrites nothing, but only while no other option follows
+  // it in the same command: `--detach --force` discards uncommitted changes.
+  new RegExp(`\\b${GIT}\\s+checkout\\s+--(?!detach(?![\\w-])(?![^;&|\\n]*\\s-))`),
   new RegExp(`\\b${GIT}\\s+stash\\s+(pop|apply)\\b`),
 ];
 
