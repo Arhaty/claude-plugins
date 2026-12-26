@@ -1078,6 +1078,17 @@ describe('protect-branch and branch-notice', () => {
     expect(bash('git status')).toBe(0);
   });
 
+  it('allows detaching HEAD on a protected branch, and refuses a checkout that overwrites', () => {
+    const bash = (command) =>
+      run('protect-branch.mjs', command, 'exit 1', { cwd: repo.dir, project: repo.dir }).status;
+    for (const branch of ['staging', 'main']) {
+      repo.git('checkout', '-q', branch);
+      expect(bash('git checkout --detach origin/staging')).toBe(0);
+      expect(bash('git checkout -- README.md')).toBe(2);
+      expect(bash('git checkout --detach --force origin/staging')).toBe(2);
+    }
+  });
+
   it("judges a write in a worktree by the worktree's branch, not the main checkout's", () => {
     const tree = join(repo.dir, '.wt');
     repo.git('checkout', '-q', 'staging');

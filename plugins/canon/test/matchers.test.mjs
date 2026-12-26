@@ -1184,6 +1184,11 @@ const READS = [
   'echo hi > /tmp/note.txt',
   'pnpm test > /dev/null 2>&1',
   'cat x 2>&1 | head',
+  // Detaching HEAD moves off the branch and overwrites nothing.
+  'git checkout --detach',
+  'git checkout --detach origin/staging',
+  'git -C some/dir checkout --detach origin/staging',
+  'git checkout --detach origin/staging && git log --oneline -3',
   '',
 ];
 
@@ -1201,6 +1206,19 @@ const WRITES = [
   'mv a b',
   'git apply patch.diff',
   'git checkout -- CLAUDE.md',
+  'git checkout -- src/x.ts',
+  'git checkout --ours src/x.ts',
+  'git checkout --theirs src/x.ts',
+  'git checkout --patch',
+  'git checkout --force staging',
+  // `--detach` is exempt only on its own: with a force it discards uncommitted changes.
+  'git checkout --detach --force origin/staging',
+  'git checkout --detach -f origin/staging',
+  'git checkout --detach origin/staging --force',
+  'git checkout --detach \\\n  --force origin/staging',
+  // And it says nothing about the command after it.
+  'git checkout --detach origin/staging && git checkout -- src/x.ts',
+  'git checkout --detach origin/staging && sed -i s/a/b/ src/x.ts',
   'tee CLAUDE.md',
 ];
 
