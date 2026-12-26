@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.1](https://github.com/Arhaty/claude-plugins/compare/canon-v0.9.0...canon-v0.9.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **canon:** allow git checkout --detach on a protected branch ([#114](https://github.com/Arhaty/claude-plugins/issues/114)) ([2570ef6](https://github.com/Arhaty/claude-plugins/commit/2570ef6d71f2560ac094077488a405db8a42de52))
+
 ## [0.9.0](https://github.com/Arhaty/claude-plugins/compare/canon-v0.8.0...canon-v0.9.0) (2026-12-19)
 
 
