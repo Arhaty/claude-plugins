@@ -16,6 +16,11 @@
     "lint": "markdownlint-cli2",
     "validate": "claude plugin validate . --strict && for p in plugins/*/; do claude plugin validate \"$p\" --strict || exit 1; done"
   },
+  "pnpm": {
+    "overrides": {
+      "katex@<0.18.2": "^0.18.2"
+    }
+  },
   "devDependencies": {
     "@anthropic-ai/claude-code": "2.1.351",
     "markdownlint-cli2": "0.24.2",
