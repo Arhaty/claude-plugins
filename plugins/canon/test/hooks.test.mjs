@@ -1685,6 +1685,24 @@ describe('ci-watch.sh', () => {
     expect(result.stderr).toContain(`No CI run had registered on feature at ${sha('HEAD')}`);
   });
 
+  it('stops at the cutoff even when the signal lands before the hook waits', () => {
+    // bash reads `BASH_ENV` before the script: this holds the hook at its first `wait` on the
+    // watchers until the cutoff has passed.
+    const stall = join(bin, 'stall.sh');
+    writeFileSync(
+      stall,
+      `trap 'if [ "$BASH_COMMAND" = "wait \\$pids" ]; then trap - DEBUG; echo stalled >> "${log}"; /bin/sleep 3; fi' DEBUG\n`
+    );
+    const result = watch({
+      command: 'git push -u origin HEAD',
+      runs: { 43: 'hang' },
+      env: { CANON_CI_WATCH_BUDGET: '1', BASH_ENV: stall },
+    });
+    expect(result.calls).toContain('stalled');
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain('CI had not finished run 43');
+  });
+
   it('names the repository in what it says to run for a run elsewhere', () => {
     const result = watch({
       command: 'gh pr create --repo up/r --fill',

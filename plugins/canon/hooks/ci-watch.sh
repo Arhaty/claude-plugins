@@ -207,6 +207,8 @@ done < <(printf '%s\n' "$targets" | sed -n '2,$p')
 # stops them, not the watchdog, for the reason above. Nothing in the watchdog's group holds the
 # hook's output. `/bin/sleep`, not `sleep`: the tests stub `sleep` to skip the polling waits, and
 # set `CANON_CI_WATCH_BUDGET` to reach the cutoff in a second.
+# It signals until the hook stops it: a signal that lands before the hook reaches `wait` sets `cut`
+# but ends no `wait`, and sent once, it left the hook waiting out its timeout.
 budget=$((${CANON_CI_WATCH_BUDGET:-840} - SECONDS))
 [ "$budget" -gt 0 ] || budget=1
 hook=$$
@@ -214,7 +216,7 @@ cut=""
 trap 'cut=1' USR1
 (
   /bin/sleep "$budget"
-  kill -USR1 "$hook"
+  while kill -USR1 "$hook"; do /bin/sleep 1; done
 ) </dev/null >/dev/null 2>&1 &
 set +m
 # Every watcher finishing, or the signal, which ends the `wait` early. bash reports each job a
