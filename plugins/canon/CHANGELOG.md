@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.2](https://github.com/Arhaty/claude-plugins/compare/canon-v0.9.1...canon-v0.9.2) (2027-01-02)
+
+
+### Bug Fixes
+
+* **canon:** stop ci-watch at its cutoff when the signal comes early ([#120](https://github.com/Arhaty/claude-plugins/issues/120)) ([b7649b2](https://github.com/Arhaty/claude-plugins/commit/b7649b28cb313b350213c6276d97d6dd7ec05604))
+
 ## [0.9.1](https://github.com/Arhaty/claude-plugins/compare/canon-v0.9.0...canon-v0.9.1) (2026-12-26)
 
 
